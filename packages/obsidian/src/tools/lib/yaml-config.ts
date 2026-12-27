@@ -17,8 +17,9 @@ export function leaves(doc: Document): Leaf[] {
     const walk = (node: Node | null | undefined, path: (string | number)[]) => {
         if (!isMap(node)) return;
         for (const pair of node.items) {
-            const key = isScalar(pair.key) ? String(pair.key.value) : String(pair.key);
-            const at = [...path, key];
+            const raw = isScalar(pair.key) ? pair.key.value : pair.key;
+            const key = String(raw);
+            const at = [...path, typeof raw === 'number' ? raw : key];
             if (isMap(pair.value)) walk(pair.value, at);
             else if (
                 isScalar(pair.value) &&
@@ -41,11 +42,15 @@ export function leaves(doc: Document): Leaf[] {
 
 export const pathKey = (path: readonly (string | number)[]) => path.join('\u0000');
 
-export function applyChanges(
-    text: string,
-    changes: ReadonlyMap<string, { path: (string | number)[]; value: Value }>
-): string {
+export type Edits = ReadonlyMap<string, { path: (string | number)[]; value: Value }>;
+
+export const withoutSaved = (edits: Edits, saved: Edits): Edits =>
+    new Map([...edits].filter(([key, edit]) => saved.get(key)?.value !== edit.value));
+
+export function applyChanges(text: string, changes: Edits): string {
     const doc = parseYaml(text);
+    if (doc.errors.length > 0)
+        throw new Error('This file has a YAML mistake. Fix it in the file manager first, then edit it here.');
     for (const { path, value } of changes.values()) doc.setIn(path, value);
     return doc.toString({ lineWidth: 0 });
 }

@@ -48,7 +48,8 @@ To preview the theme for your account only, choose **Preview for me** under Admi
 
 ### Panel
 
-- Sidebar navigation grouped by area, a server switcher, Quickcast search, and a dashboard with filters and resource summaries.
+- Sidebar navigation grouped by area, a server switcher, search, and a dashboard with filters and resource summaries.
+- Several people can work on one server: saving a config keeps what others changed, and a startup command someone else edited is never overwritten without asking.
 - Console search, history, warning and error filters, command suggestions, saved quick commands, and copy or download actions.
 - Dark and light schemes with eight surfaces. Users can choose a surface and color scheme.
 - Per-server groups, colors, icons, notes, and quick commands.
@@ -72,6 +73,18 @@ To preview the theme for your account only, choose **Preview for me** under Admi
 | Crash doctor | Analyze the latest crash report or log and show possible fixes |
 | Importer | Import worlds, datapacks, jars, and archives from a URL |
 
+### Server features for every game
+
+| Feature | Includes |
+| --- | --- |
+| Startup command | Users edit the command itself, insert placeholders, and go back to the egg default |
+| Eggs | Users switch their server to another egg, with or without running its install script |
+| Domains | Free subdomains through Cloudflare, and custom domains with the DNS records to create and a check |
+| Region | The location of a server on the dashboard, in the sidebar, and in the switcher |
+| AI agents | An MCP server for Claude Code, Cursor, VS Code, and other clients |
+
+The backend for these is part of the theme file. Installing or enabling the theme sets it up, including its database table.
+
 Use Pterodactyl's **Network** page to assign and manage allocations. Obsidian does not add a second allocation manager.
 The Votifier page can select one of those allocations for the plugin.
 
@@ -92,6 +105,25 @@ Administrators configure Obsidian under **Admin > Themes > Obsidian**.
 
 The CurseForge key is available to signed-in users of the panel. Use a key created for this panel. Live player counts send each running server's public address to mcsrvstat.us. Plugin searches use the configured project APIs. Console logs are sent to mclo.gs only when someone chooses Share or Deep analysis.
 
+### Server features
+
+These are under **Admin > Extensions > Obsidian > Settings**, because they run on the server and can hold a secret.
+
+| Tab | Options |
+| --- | --- |
+| Startup | Editable startup command, which eggs a server can switch to |
+| Regions | Show the region |
+| Domains | Cloudflare API token, domains for subdomains, domains per server, reserved names, custom domains |
+| AI agents | MCP server on or off |
+
+By default users can edit the startup command and switch to eggs that share a tag with their current one. Set **Eggs a server can switch to** to Nobody, or turn the command editor off, if you sell plans that depend on them. Subusers need the matching Obsidian permission.
+
+Subdomains need a Cloudflare API token with Zone:Read and DNS:Edit. Existing DNS records are never changed: a name that is already in use counts as taken. Records follow the server when its address or port changes, which is checked every hour by the panel's scheduler, and are removed with the server.
+
+### AI agents
+
+Users open **Account > AI agents**, create a key, and paste the setup into their assistant. The address is `https://PANEL/api/client/extensions/obsidian/mcp`. Every tool goes through the panel's own client API, so an agent has exactly the permissions, limits, and activity log of the user who owns the key. Add `?read_only=1` to the address to leave out every tool that changes something. Clients that can only sign in with OAuth cannot connect.
+
 ## Project logos
 
 Software marks are bundled from their project sites and shown as supplied. See [logo sources and usage notes](docs/software-logos.md).
@@ -111,6 +143,8 @@ npm run release
 With a local panel, run `php artisan p:extension:dev packages/obsidian --enable --watch` to rebuild on changes.
 
 To add a Minecraft page, add its route and permissions to `packages/obsidian/extension.json`, then create a matching `src/tools/screens/<Name>Screen.tsx`. The theme registers screens from the manifest.
+
+The PHP backend is in `packages/obsidian/server`. Its tests in `packages/obsidian/tests` run inside the panel checkout: install the panel's Composer packages, run the panel and theme migrations on a database whose name contains `test`, copy the test into `panel/tests/Integration`, and run it with Pest and `OBSIDIAN_PACKAGE` set to the path of `packages/obsidian`.
 
 ## Release
 

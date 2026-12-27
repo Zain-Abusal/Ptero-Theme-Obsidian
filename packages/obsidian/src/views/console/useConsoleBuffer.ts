@@ -4,6 +4,21 @@ import { capLines, plainLine } from '../../tools/lib/ops-logs';
 
 export const BUFFER = 2000;
 
+export function appendOutput(now: readonly string[], batch: readonly string[]): string[] {
+    for (let size = Math.min(now.length, batch.length); size >= 5; size--) {
+        const start = now.length - size;
+        let same = true;
+        for (let i = 0; i < size && same; i++) same = now[start + i] === batch[i];
+        if (same) return [...now, ...batch.slice(size)];
+    }
+    return [...now, ...batch];
+}
+
+export function prependHistory(history: readonly string[], now: readonly string[]): string[] {
+    const at = now.length === 0 ? -1 : history.indexOf(now[0]);
+    return [...(at === -1 ? history : history.slice(0, at)), ...now];
+}
+
 export function useConsoleBuffer(id: string): string[] {
     const enabled = id !== '';
     const [lines, setLines] = useState<string[]>([]);
@@ -13,9 +28,12 @@ export function useConsoleBuffer(id: string): string[] {
     useEffect(() => {
         if (!enabled) return;
         let cancelled = false;
+        pending.current = [];
+        setLines([]);
         http.get<{ attributes: { lines: string[] } }>(`/api/client/servers/${id}/logs`, { params: { lines: 100 } })
             .then(({ data }) => {
-                if (!cancelled) setLines((now) => capLines([...data.attributes.lines.map(plainLine), ...now], BUFFER));
+                if (!cancelled)
+                    setLines((now) => capLines(prependHistory(data.attributes.lines.map(plainLine), now), BUFFER));
             })
             .catch(() => undefined);
         return () => {
@@ -36,7 +54,7 @@ export function useConsoleBuffer(id: string): string[] {
             timer.current = null;
             const batch = pending.current;
             pending.current = [];
-            setLines((now) => capLines([...now, ...batch], BUFFER));
+            setLines((now) => capLines(appendOutput(now, batch), BUFFER));
         }, 50);
     });
 

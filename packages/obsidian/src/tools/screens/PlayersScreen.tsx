@@ -12,10 +12,15 @@ import {
     cn,
     toast,
     useServerPermission,
+    useServerResources,
     useServerWebsocketEvent,
+    Dialog,
 } from '@pterodactyl/sdk';
 import { useToolkit } from '../lib/useToolkit';
 import Page, { Segmented } from '../ui/Page';
+
+const stateOf = (response: unknown) =>
+    (response as { attributes?: { current_state?: string } } | undefined)?.attributes?.current_state;
 
 type Tab = 'online' | 'whitelist' | 'ops' | 'banned' | 'known';
 
@@ -26,18 +31,24 @@ interface Listed {
 
 const plain = (line: string) => line.replace(/\x1b\[[0-9;]*m/g, '').replace(/§./g, '');
 
+const PLAYER = /^[~.*]?[A-Za-z0-9_]{2,17}$/;
+
+export const namesIn = (line: string): string[] =>
+    plain(line)
+        .replace(/^(?:\[[^\]]*\]:?\s*)+/, '')
+        .replace(/^[\w -]{1,32}:\s+/, '')
+        .split(/,\s*/)
+        .map((name) => name.replace(/\[[^\]]*\]\s*/g, '').trim())
+        .filter((name) => PLAYER.test(name));
+
 export function parseList(line: string): { online: number; max: number; names: string[] | null } | null {
-    const text = plain(line);
-    const match = /There are (\d+)(?: of a max of |\/)(\d+) players online:?\s*(.*)$/i.exec(text);
+    const match = /There are (\d+)(?: of a max of | out of maximum |\/)(\d+) players online[.:]?\s*(.*)$/i.exec(
+        plain(line)
+    );
     if (!match) return null;
-    const rest = match[3].trim();
-    const names = rest
-        ? rest
-              .split(/,\s*/)
-              .map((n) => n.replace(/^\[[^\]]*\]\s*/, '').trim())
-              .filter(Boolean)
-        : null;
-    return { online: Number(match[1]), max: Number(match[2]), names: names ?? (Number(match[1]) === 0 ? [] : null) };
+    const count = Number(match[1]);
+    const names = match[3].trim() ? namesIn(match[3]) : [];
+    return { online: count, max: Number(match[2]), names: names.length > 0 || count === 0 ? names : null };
 }
 
 const head = (name: string) => `https://mc-heads.net/avatar/${encodeURIComponent(name)}/40`;
@@ -59,13 +70,15 @@ function useJsonList(file: string, map: (entry: Record<string, unknown>) => List
 }
 
 export default function PlayersScreen() {
-    const { id, api } = useToolkit();
+    const { id, api, server } = useToolkit();
     const client = useQueryClient();
     const canConsole = useServerPermission('control.console');
     const [tab, setTab] = useState<Tab>('online');
-    const [online, setOnline] = useState<{ names: string[]; max: number } | null>(null);
+    const [online, setOnline] = useState<{ names: string[]; count: number; max: number } | null>(null);
     const [name, setName] = useState('');
-    const waitingNames = useRef(false);
+    const awaited = useRef({ left: 0, tries: 0 });
+    const [confirming, setConfirming] = useState<{ title: string; text: string; run: () => void } | null>(null);
+    const running = useServerResources(server.attributes.uuid, stateOf).data === 'running';
 
     const whitelist = useJsonList('/whitelist.json', (e) => ({ name: String(e.name) }));
     const ops = useJsonList('/ops.json', (e) => ({ name: String(e.name), note: `Level ${String(e.level ?? 4)}` }));
@@ -76,30 +89,33 @@ export default function PlayersScreen() {
     const known = useJsonList('/usercache.json', (e) => ({ name: String(e.name) }));
 
     useServerWebsocketEvent('console output', (line) => {
-        if (waitingNames.current) {
-            waitingNames.current = false;
-            const names = plain(line)
-                .replace(/^\[[^\]]*\]:?\s*/, '')
-                .split(/,\s*/)
-                .filter(Boolean);
-            setOnline((o) => (o ? { ...o, names } : o));
+        const parsed = parseList(line);
+        if (parsed) {
+            setOnline({ names: parsed.names ?? [], count: parsed.online, max: parsed.max });
+            awaited.current = parsed.names === null ? { left: parsed.online, tries: 6 } : { left: 0, tries: 0 };
             return;
         }
-        const parsed = parseList(line);
-        if (!parsed) return;
-        setOnline({ names: parsed.names ?? [], max: parsed.max });
-        waitingNames.current = parsed.names === null;
+        if (awaited.current.left <= 0 || awaited.current.tries <= 0) return;
+        const names = namesIn(line).slice(0, awaited.current.left);
+        awaited.current = { left: awaited.current.left - names.length, tries: awaited.current.tries - 1 };
+        if (names.length > 0) setOnline((now) => now && { ...now, names: [...new Set([...now.names, ...names])] });
     });
 
     const refreshOnline = useCallback(() => {
-        if (canConsole) void api.command('list').catch(() => undefined);
-    }, [api, canConsole]);
+        if (canConsole && running) void api.command('list').catch(() => undefined);
+    }, [api, canConsole, running]);
 
     useEffect(() => {
+        if (!running) {
+            setOnline(null);
+            return;
+        }
         refreshOnline();
-        const timer = window.setInterval(refreshOnline, 30_000);
+        const timer = window.setInterval(() => {
+            if (!document.hidden) refreshOnline();
+        }, 60_000);
         return () => window.clearInterval(timer);
-    }, [refreshOnline]);
+    }, [refreshOnline, running]);
 
     const run = async (command: string, done: string) => {
         try {
@@ -132,14 +148,14 @@ export default function PlayersScreen() {
                 <button
                     type='button'
                     aria-label={label}
-                    disabled={!canConsole}
+                    disabled={!canConsole || !running}
                     onClick={onClick}
                     className={cn(
-                        'grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-muted disabled:opacity-40',
+                        'grid size-10 place-items-center rounded-full text-muted-foreground transition hover:bg-muted disabled:opacity-40',
                         danger ? 'hover:text-destructive' : 'hover:text-foreground'
                     )}
                 >
-                    <Glyph className='size-3.5' aria-hidden />
+                    <Glyph className='size-4' aria-hidden />
                 </button>
             </Tooltip>
         );
@@ -149,7 +165,20 @@ export default function PlayersScreen() {
         const n = p.name;
         if (tab === 'banned') return [action(ShieldOff, `Pardon ${n}`, () => run(`pardon ${n}`, `Pardoned ${n}.`))];
         const out = [];
-        if (tab === 'online') out.push(action(LogOut, `Kick ${n}`, () => run(`kick ${n}`, `Kicked ${n}.`), true));
+        if (tab === 'online')
+            out.push(
+                action(
+                    LogOut,
+                    `Kick ${n}`,
+                    () =>
+                        setConfirming({
+                            title: `Kick ${n}?`,
+                            text: 'They are disconnected and can join again right away.',
+                            run: () => void run(`kick ${n}`, `Kicked ${n}.`),
+                        }),
+                    true
+                )
+            );
         out.push(
             opNames.has(n.toLowerCase())
                 ? action(Crown, `Remove operator ${n}`, () => run(`deop ${n}`, `${n} is no longer an operator.`))
@@ -162,7 +191,19 @@ export default function PlayersScreen() {
                   )
                 : action(UserPlus, `Whitelist ${n}`, () => run(`whitelist add ${n}`, `Whitelisted ${n}.`))
         );
-        out.push(action(Ban, `Ban ${n}`, () => run(`ban ${n}`, `Banned ${n}.`), true));
+        out.push(
+            action(
+                Ban,
+                `Ban ${n}`,
+                () =>
+                    setConfirming({
+                        title: `Ban ${n}?`,
+                        text: 'They are disconnected and cannot join until you pardon them.',
+                        run: () => void run(`ban ${n}`, `Banned ${n}.`),
+                    }),
+                true
+            )
+        );
         return out;
     };
 
@@ -174,23 +215,21 @@ export default function PlayersScreen() {
             title='Players'
             description='Who is online, who can join, and who runs the place.'
             actions={
-                <Button color='grey' onClick={refreshOnline} disabled={!canConsole}>
+                <Button color='grey' onClick={refreshOnline} disabled={!canConsole || !running}>
                     <RefreshCw className='size-4' aria-hidden /> Refresh
                 </Button>
             }
         >
-            <div className='grid grid-cols-2 gap-3 md:grid-cols-4'>
+            <div className='grid grid-cols-2 gap-4 md:grid-cols-4'>
                 {[
-                    ['Online now', online ? `${online.names.length}` : '-', online ? `/${online.max}` : ''],
+                    ['Online now', online ? `${online.count}` : '0', online ? ` / ${online.max}` : ''],
                     ['Whitelisted', String(lists.whitelist.length), ''],
                     ['Operators', String(lists.ops.length), ''],
                     ['Banned', String(lists.banned.length), ''],
                 ].map(([label, value, suffix]) => (
-                    <div key={label} className='rounded-xl border border-border bg-card px-5 py-4'>
-                        <p className='text-[0.6875rem] font-semibold tracking-[0.08em] text-muted-foreground uppercase'>
-                            {label}
-                        </p>
-                        <p className='mt-1 text-3xl font-bold tabular-nums'>
+                    <div key={label} className='rounded-xl border border-border bg-card p-5 sm:px-6'>
+                        <p className='text-sm text-muted-foreground'>{label}</p>
+                        <p className='mt-1 text-2xl font-bold tabular-nums'>
                             {value}
                             <span className='text-sm font-medium text-muted-foreground'>{suffix}</span>
                         </p>
@@ -225,9 +264,9 @@ export default function PlayersScreen() {
                         onChange={(e) => setName(e.target.value.trim())}
                         placeholder='Player name'
                         aria-label='Player name'
-                        className='h-9 min-w-0 flex-1 rounded-full border border-input-border bg-input px-4 text-sm sm:w-48'
+                        className='h-10 min-w-0 flex-1 rounded-full border border-input-border bg-input px-4 text-sm sm:w-48'
                     />
-                    <Button type='submit' disabled={!valid || !canConsole}>
+                    <Button type='submit' disabled={!valid || !canConsole || !running}>
                         <ListChecks className='size-4' aria-hidden /> Whitelist
                     </Button>
                 </form>
@@ -241,14 +280,16 @@ export default function PlayersScreen() {
                         </EmptyMedia>
                         <EmptyTitle>{tab === 'online' ? 'Nobody online' : 'Nobody here yet'}</EmptyTitle>
                         <EmptyDescription>
-                            {tab === 'online' && !online
-                                ? 'Start the server to see who is playing.'
-                                : 'Players show up here as the server sees them.'}
+                            {tab !== 'online'
+                                ? 'Players show up here as the server sees them.'
+                                : running
+                                  ? 'Players show up here when they join.'
+                                  : 'Start the server to see who is playing.'}
                         </EmptyDescription>
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <ul className='grid gap-2 sm:grid-cols-2 xl:grid-cols-3'>
+                <ul className='grid gap-4 lg:grid-cols-2'>
                     {people.map((p) => (
                         <li
                             key={p.name}
@@ -276,6 +317,18 @@ export default function PlayersScreen() {
                     ))}
                 </ul>
             )}
+            <Dialog.Confirm
+                open={confirming !== null}
+                onClose={() => setConfirming(null)}
+                title={confirming?.title ?? ''}
+                confirm={confirming?.title.split(' ')[0] ?? 'Confirm'}
+                onConfirmed={() => {
+                    confirming?.run();
+                    setConfirming(null);
+                }}
+            >
+                {confirming?.text}
+            </Dialog.Confirm>
         </Page>
     );
 }

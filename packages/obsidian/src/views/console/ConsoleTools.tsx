@@ -8,7 +8,7 @@ import LogPanel, { type LevelFilter } from './LogPanel';
 import { useConsoleBuffer } from './useConsoleBuffer';
 
 const iconButton =
-    'grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40 aria-pressed:bg-muted aria-pressed:text-foreground';
+    'grid size-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40 aria-pressed:bg-muted aria-pressed:text-foreground';
 
 export default function ConsoleTools({
     server,
@@ -108,7 +108,7 @@ export default function ConsoleTools({
                             aria-pressed={open && filter === value}
                             onClick={() => (open && filter === value && value === 'all' ? setOpen(false) : show(value))}
                             className={cn(
-                                'rounded-md px-2 py-1 text-[0.7rem] font-semibold transition',
+                                'rounded-md px-2 py-1 text-[0.6875rem] font-semibold transition',
                                 open && filter === value
                                     ? 'bg-muted text-foreground'
                                     : 'text-muted-foreground hover:text-foreground'
@@ -144,14 +144,11 @@ export default function ConsoleTools({
                         {command.history.length === 0 ? (
                             <DropdownMenu.Item disabled>No commands yet</DropdownMenu.Item>
                         ) : (
-                            [...command.history]
-                                .reverse()
-                                .slice(0, 15)
-                                .map((entry, i) => (
-                                    <DropdownMenu.Item key={`${entry}-${i}`} onClick={() => command.setValue(entry)}>
-                                        <span className='font-mono text-xs'>{entry}</span>
-                                    </DropdownMenu.Item>
-                                ))
+                            command.history.slice(0, 15).map((entry, i) => (
+                                <DropdownMenu.Item key={`${entry}-${i}`} onClick={() => command.setValue(entry)}>
+                                    <span className='font-mono text-xs'>{entry}</span>
+                                </DropdownMenu.Item>
+                            ))
                         )}
                     </DropdownMenu>
                 )}

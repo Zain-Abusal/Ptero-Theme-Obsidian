@@ -12,6 +12,7 @@ const escape = (value: string) =>
     value
         .replace(/\\/g, '\\\\')
         .replace(/\n/g, '\\n')
+        .replace(/^ /, '\\ ')
         .replace(/([:=#!])/g, '\\$1')
         .replace(/[^\x20-\x7e]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
@@ -48,6 +49,11 @@ export function serializeProperties(file: PropertiesFile, values: Readonly<Recor
 
     return [...body, ...added, ''].join('\n');
 }
+
+export const pendingEdits = (
+    edits: Readonly<Record<string, string>>,
+    stored: Readonly<Record<string, string>>
+): Record<string, string> => Object.fromEntries(Object.entries(edits).filter(([key, value]) => stored[key] !== value));
 
 export type FieldKind =
     | { readonly type: 'toggle' }
@@ -336,10 +342,10 @@ export function parseMotd(motd: string): MotdSpan[] {
     for (let i = 0; i < motd.length; i++) {
         const ch = motd[i];
         const code = motd[i + 1]?.toLowerCase();
-        if ((ch === '§' || ch === '&') && code) {
-            if (code === 'x' && /^([§&][0-9a-f]){6}$/i.test(motd.slice(i + 2, i + 14))) {
+        if (ch === '§' && code) {
+            if (code === 'x' && /^(§[0-9a-f]){6}$/i.test(motd.slice(i + 2, i + 14))) {
                 push();
-                style = { ...style, color: `#${motd.slice(i + 2, i + 14).replace(/[§&]/g, '')}` };
+                style = { ...style, color: `#${motd.slice(i + 2, i + 14).replace(/§/g, '')}` };
                 i += 13;
                 continue;
             }

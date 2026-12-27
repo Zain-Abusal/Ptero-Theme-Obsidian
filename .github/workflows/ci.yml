@@ -48,6 +48,9 @@ jobs:
             unzip -l "$f" | grep -q ' extension.json$'
             unzip -l "$f" | grep -q ' dist/client.js$'
             unzip -l "$f" | grep -q ' dist/theme.css$'
+            unzip -l "$f" | grep -q ' server/ObsidianProvider.php$'
+            unzip -l "$f" | grep -q ' routes/server.php$'
+            unzip -l "$f" | grep -q ' database/migrations/'
             ! unzip -l "$f" | grep -q '\.map$'
             echo "::endgroup::"
           done

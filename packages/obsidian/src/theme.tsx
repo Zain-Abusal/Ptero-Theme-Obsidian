@@ -7,6 +7,7 @@ import AuthLayout from './views/AuthLayout';
 import AreaLayout from './views/AreaLayout';
 import Footer from './ui/Footer';
 import { isMinecraft } from './tools/lib/minecraft';
+import { useAgentInfo, useOverview } from './lib/backend';
 import { applyStoredSurface } from './lib/surface';
 
 if (typeof document !== 'undefined') {
@@ -15,7 +16,19 @@ if (typeof document !== 'undefined') {
     applyStoredSurface();
 }
 
-const visible = ({ server }: { server?: Parameters<typeof isMinecraft>[0] }) => isMinecraft(server);
+interface VisibilityContext {
+    readonly server?: Parameters<typeof isMinecraft>[0];
+}
+
+const minecraft = ({ server }: VisibilityContext) => isMinecraft(server);
+const visibility: Record<string, (context: VisibilityContext) => boolean> = {
+    domains: function useHasDomains({ server }) {
+        return useOverview(server?.attributes.identifier).data?.domains ?? false;
+    },
+    agents: function useHasAgents() {
+        return useAgentInfo().data?.enabled ?? false;
+    },
+};
 
 const screenFiles = import.meta.glob<{ default: ComponentType<ScreenComponentProps> }>('./tools/screens/*Screen.tsx');
 const registerHooks = import.meta.glob<{ default: (context: ExtensionSetupContext) => void }>('./**/*.register.ts', {
@@ -38,6 +51,8 @@ export default defineTheme({
         'dashboard.serverList': lazyView(() => import('./views/ServerList')),
         'dashboard.serverCard': lazyView(() => import('./views/ServerCard')),
         'page.server.console': lazyView(() => import('./views/ConsolePage')),
+        'page.server.startup': lazyView(() => import('./views/StartupPage')),
+        'server.startup.command': lazyView(() => import('./views/StartupCommand')),
         'server.startup.variables': lazyView(() => import('./views/StartupVariables')),
         'server.files.editor': lazyView(() => import('./views/FileEditor')),
         'server.terminal': lazyView(() => import('./views/Terminal')),
@@ -55,7 +70,8 @@ export default defineTheme({
         for (const hook of Object.values(registerHooks)) hook.default({ ...context, screens });
         for (const { id } of manifestUi.screens) {
             const load = screenFiles[screenFile(id)];
-            if (load && !registered.has(id)) context.screens.register(id, load, { visible });
+            if (load && !registered.has(id))
+                context.screens.register(id, load, { visible: visibility[id] ?? minecraft });
         }
     },
 });

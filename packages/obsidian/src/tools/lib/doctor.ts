@@ -28,6 +28,7 @@ export const CLASS_TO_JAVA: Readonly<Record<number, number>> = {
     67: 23,
     68: 24,
     69: 25,
+    70: 26,
 };
 
 interface Rule {

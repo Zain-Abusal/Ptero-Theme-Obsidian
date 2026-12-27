@@ -6,14 +6,16 @@ import { Slot, type ViewProps } from '@pterodactyl/sdk/theme';
 import { bytes, fraction, stateLabel, stateTone } from '../lib/format';
 import { usePins } from '../lib/storage';
 import ServerIcon from '../lib/serverIcon';
-import { defaultTint, useServerMeta } from '../lib/serverMeta';
+import { useServerMeta } from '../lib/serverMeta';
 import { usePlayerCount } from '../lib/players';
+import { useRegions } from '../lib/backend';
 import Gauge from '../ui/Gauge';
+import RegionTag from '../ui/RegionTag';
 
 const CustomizeServer = lazy(() => import('./CustomizeServer'));
 
 const iconButton =
-    'relative z-10 grid size-9 place-items-center rounded-full border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40';
+    'relative z-10 grid size-10 place-items-center rounded-full border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40';
 
 export default function ServerCard({ model, server, className }: ViewProps<'dashboard.serverCard'>) {
     const { isPinned, toggle } = usePins();
@@ -22,22 +24,19 @@ export default function ServerCard({ model, server, className }: ViewProps<'dash
     const ready = state.kind === 'ready' ? state : null;
     const running = ready?.power === 'running' || ready?.power === 'starting';
     const meta = useServerMeta(model.identifier);
-    const tint = meta.color ?? defaultTint(model.uuid);
     const players = usePlayerCount(model.address, ready?.power === 'running');
+    const region = useRegions()(model.uuid);
     const [customizing, setCustomizing] = useState(false);
 
     return (
         <div
-            style={{ '--obs-server-tint': tint } as React.CSSProperties}
             className={cn(
-                'obs-surface obs-hover group relative flex flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden px-4 py-3.5',
-                'before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r-full before:bg-(--obs-server-tint) before:opacity-0 before:transition-opacity hover:before:opacity-100',
-                meta.color && 'before:opacity-100',
+                'obs-surface obs-hover group relative flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-5',
                 className
             )}
         >
-            <div className='flex min-w-0 flex-1 basis-64 items-center gap-3.5'>
-                <ServerIcon identifier={model.identifier} uuid={model.uuid} size={46} />
+            <div className='flex min-w-0 flex-1 basis-0 items-center gap-3.5 sm:basis-56'>
+                <ServerIcon identifier={model.identifier} uuid={model.uuid} size={44} />
                 <div className='min-w-0'>
                     <div className='flex min-w-0 items-center gap-2'>
                         <PanelLink
@@ -50,20 +49,22 @@ export default function ServerCard({ model, server, className }: ViewProps<'dash
                     </div>
                     <div className='mt-1 flex min-w-0 items-center gap-2'>
                         {ready && (
-                            <Badge
-                                size='sm'
-                                tone={stateTone(ready.power)}
-                                variant={ready.power === 'running' ? 'solid' : 'soft'}
-                            >
+                            <Badge size='sm' tone={stateTone(ready.power)} variant='soft'>
                                 {stateLabel[ready.power]}
                             </Badge>
                         )}
                         {state.kind === 'unavailable' && (
                             <Badge size='sm' tone='warning' variant='soft'>
-                                {state.reason.replace('-', ' ')}
+                                {state.reason.charAt(0).toUpperCase() + state.reason.slice(1).replace(/-/g, ' ')}
                             </Badge>
                         )}
                         {state.kind === 'loading' && <Spinner size='small' />}
+                        <RegionTag region={region} className='max-w-[60%] shrink-0' />
+                        {model.address && (
+                            <span className='hidden shrink-0 font-mono text-xs text-muted-foreground sm:inline 2xl:hidden'>
+                                {model.address}
+                            </span>
+                        )}
                         {(meta.note || model.description) && (
                             <span className='truncate text-xs text-muted-foreground'>
                                 {meta.note || model.description}
@@ -73,12 +74,12 @@ export default function ServerCard({ model, server, className }: ViewProps<'dash
                 </div>
             </div>
             {model.address && (
-                <span className='hidden w-40 truncate text-right font-mono text-xs text-muted-foreground xl:block'>
+                <span className='hidden w-44 truncate text-right font-mono text-xs text-muted-foreground 2xl:block'>
                     {model.address}
                 </span>
             )}
             {ready && (
-                <div className='flex items-center gap-5'>
+                <div className='order-3 flex w-full items-center justify-between gap-3 border-t border-border pt-3 sm:order-none sm:w-auto sm:justify-start sm:gap-5 sm:border-0 sm:pt-0'>
                     <Gauge
                         label='CPU'
                         value={ready.cpu.limit > 0 ? fraction(ready.cpu) : Math.min(ready.cpu.value / 100, 1)}
@@ -103,7 +104,7 @@ export default function ServerCard({ model, server, className }: ViewProps<'dash
                         value={fraction(ready.disk)}
                         text={bytes(ready.disk.value)}
                         tone={ready.disk.alarm}
-                        className='hidden sm:flex'
+                        className={cn(players && 'hidden sm:flex')}
                     />
                     <Slot name='dashboard.serverRow.metrics.after' data={server} />
                 </div>
@@ -118,10 +119,9 @@ export default function ServerCard({ model, server, className }: ViewProps<'dash
                         onClick={() => toggle(model.uuid)}
                         className={cn(iconButton, pinned && 'text-foreground')}
                     >
-                        <Pin className={cn('size-3.5', pinned && 'fill-current')} aria-hidden />
+                        <Pin className={cn('size-4', pinned && 'fill-current')} aria-hidden />
                     </button>
                 </Tooltip>
-                {!ready && <span className='size-9' aria-hidden />}
                 {ready &&
                     (running
                         ? permissions.stop && (
@@ -133,7 +133,7 @@ export default function ServerCard({ model, server, className }: ViewProps<'dash
                                       onClick={actions.stop}
                                       className={cn(iconButton, 'hover:text-destructive')}
                                   >
-                                      <Square className='size-3.5' aria-hidden />
+                                      <Square className='size-4' aria-hidden />
                                   </button>
                               </Tooltip>
                           )
@@ -146,13 +146,13 @@ export default function ServerCard({ model, server, className }: ViewProps<'dash
                                       onClick={actions.start}
                                       className={cn(iconButton, 'hover:text-success')}
                                   >
-                                      <Play className='size-3.5' aria-hidden />
+                                      <Play className='size-4' aria-hidden />
                                   </button>
                               </Tooltip>
                           ))}
                 <span
                     aria-hidden
-                    className='grid size-9 place-items-center rounded-full bg-primary text-primary-foreground transition group-hover:translate-x-0.5'
+                    className='hidden size-10 place-items-center text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground sm:grid'
                 >
                     <ArrowRight className='size-4' />
                 </span>
@@ -175,9 +175,9 @@ function CustomizeButton({ server, name, onClick }: { server: SdkServer; name: s
                 type='button'
                 aria-label={`Customize ${name}`}
                 onClick={onClick}
-                className={cn(iconButton, 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
+                className={cn(iconButton, 'hidden sm:grid')}
             >
-                <Paintbrush className='size-3.5' aria-hidden />
+                <Paintbrush className='size-4' aria-hidden />
             </button>
         </Tooltip>
     );

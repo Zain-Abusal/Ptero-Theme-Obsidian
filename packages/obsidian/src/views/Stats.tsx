@@ -27,9 +27,9 @@ function Bar({ metric }: { metric: ServerStatMetric }) {
 
 function Tile({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
     return (
-        <div className={cn('obs-surface min-w-0 px-4 py-3.5', className)}>
-            <p className='obs-eyebrow text-[0.62rem]'>{label}</p>
-            <div className='obs-num mt-1 truncate text-lg font-bold tracking-tight'>{children}</div>
+        <div className={cn('obs-surface min-w-0 p-4 sm:p-5', className)}>
+            <p className='text-xs font-medium text-muted-foreground'>{label}</p>
+            <div className='obs-num mt-1 text-lg font-bold tracking-tight'>{children}</div>
         </div>
     );
 }
@@ -41,7 +41,7 @@ export default function Stats({ model, className }: ViewProps<'server.stats'>) {
         ) : null;
 
     return (
-        <div className={cn('grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6', className)}>
+        <div className={cn('grid grid-cols-2 gap-4 md:grid-cols-3 2xl:grid-cols-6', className)}>
             <Tile label='Status'>
                 <span className='flex items-center gap-2'>
                     <StatusDot tone={stateTone(model.state)} />
@@ -67,7 +67,7 @@ export default function Stats({ model, className }: ViewProps<'server.stats'>) {
                 {limit(model.disk, bytes)}
                 <Bar metric={model.disk} />
             </Tile>
-            <Tile label='Network'>
+            <Tile label='Network' className='col-span-2 md:col-span-1'>
                 <span className='flex flex-wrap items-center gap-x-3 text-sm'>
                     <span className='flex items-center gap-1'>
                         <ArrowDown className='size-3.5 text-success' aria-label='Received' />
@@ -79,7 +79,7 @@ export default function Stats({ model, className }: ViewProps<'server.stats'>) {
                     </span>
                 </span>
             </Tile>
-            <Tile label='Address'>
+            <Tile label='Address' className='col-span-2 md:col-span-1'>
                 {model.address ? (
                     <button
                         type='button'
@@ -88,7 +88,7 @@ export default function Stats({ model, className }: ViewProps<'server.stats'>) {
                         }
                         className='flex w-full items-center gap-2 text-left font-mono text-sm font-medium hover:text-success'
                     >
-                        <span className='truncate'>{model.address}</span>
+                        <span className='min-w-0 break-all'>{model.address}</span>
                         <Copy className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
                     </button>
                 ) : (

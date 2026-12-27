@@ -14,7 +14,7 @@ function Pages({ model }: { model: AppSearchModel }) {
 
     return (
         <div>
-            <p className='obs-eyebrow px-3 pt-3 pb-1.5 text-[0.6rem]'>Pages</p>
+            <p className='obs-eyebrow px-3 pt-3 pb-1.5 text-[0.6875rem]'>Pages</p>
             {matches.map((item) => (
                 <PanelLink key={item.id} destination={item.destination} onClick={model.close} className={row}>
                     {item.icon && (
@@ -43,7 +43,7 @@ function Servers({ model }: { model: AppSearchModel }) {
 
     return (
         <div>
-            <p className='obs-eyebrow px-3 pt-3 pb-1.5 text-[0.6rem]'>Servers</p>
+            <p className='obs-eyebrow px-3 pt-3 pb-1.5 text-[0.6875rem]'>Servers</p>
             {model.results.map((result) => (
                 <PanelLink key={result.uuid} destination={result.destination} onClick={model.close} className={row}>
                     <span className='min-w-0 flex-1'>
@@ -52,7 +52,7 @@ function Servers({ model }: { model: AppSearchModel }) {
                             {result.addresses.join(', ') || result.identifier}
                         </span>
                     </span>
-                    <span className='rounded-full border border-border px-2 py-0.5 text-[0.68rem] text-muted-foreground'>
+                    <span className='rounded-full border border-border px-2 py-0.5 text-[0.6875rem] text-muted-foreground'>
                         {result.node}
                     </span>
                     <CornerDownLeft className='size-3.5 text-muted-foreground' aria-hidden />
@@ -68,7 +68,7 @@ export default function Search({ model, className }: ViewProps<'app.search'>) {
     return (
         <>
             {model.open && (
-                <Dialog title='Quickcast' open onClose={model.close}>
+                <Dialog title='Search' open onClose={model.close}>
                     <form noValidate onSubmit={(event) => event.preventDefault()} className='-mx-2'>
                         <InputSpinner visible={model.loading}>
                             <label className='flex items-center gap-3 rounded-xl border border-input-border bg-input px-3'>
@@ -95,16 +95,16 @@ export default function Search({ model, className }: ViewProps<'app.search'>) {
             )}
             <button
                 type='button'
-                aria-label='Quickcast'
+                aria-label='Search'
                 aria-keyshortcuts={model.shortcut.aria}
                 onClick={model.show}
                 className={cn(
-                    'flex h-10 items-center gap-2.5 rounded-full border border-border bg-card/80 px-3 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground sm:min-w-56',
+                    'flex h-10 min-w-10 items-center justify-center gap-2.5 rounded-full border border-border bg-card/80 px-3 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground sm:min-w-56',
                     className
                 )}
             >
                 <SearchIcon className='size-4' aria-hidden />
-                <span className='hidden flex-1 text-left sm:inline'>Quickcast</span>
+                <span className='hidden flex-1 text-left sm:inline'>Search</span>
                 <kbd className='obs-kbd hidden sm:inline-flex'>{model.shortcut.label}</kbd>
             </button>
         </>

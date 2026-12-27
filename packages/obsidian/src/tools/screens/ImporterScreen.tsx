@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Archive, Check, Download, FileBox, Globe2, Map as MapIcon } from 'lucide-react';
-import { Alert, Button, Switch, cn, toast } from '@pterodactyl/sdk';
+import { Alert, Button, Switch, cn, toast, useServerResources } from '@pterodactyl/sdk';
 import { safeName } from '../lib/api';
+import { parseProperties } from '../lib/properties';
+import { importWorld } from '../lib/worlds';
 import { useToolkit } from '../lib/useToolkit';
 import Page, { Panel, Step } from '../ui/Page';
 
@@ -13,7 +16,7 @@ const PRESETS: Record<
 > = {
     world: {
         label: 'World',
-        help: 'A zipped world. The current world is kept as a backup folder.',
+        help: 'A zipped world. Your current world is renamed and kept, never deleted.',
         icon: MapIcon,
         directory: '/',
         extract: true,
@@ -22,7 +25,7 @@ const PRESETS: Record<
         label: 'Datapack',
         help: 'A datapack zip, dropped into the world’s datapacks folder.',
         icon: FileBox,
-        directory: '/world/datapacks',
+        directory: '/',
         extract: false,
     },
     plugin: {
@@ -53,7 +56,22 @@ export function fileNameOf(url: string): string {
 }
 
 export default function ImporterScreen() {
-    const { api } = useToolkit();
+    const { api, id, server, refresh } = useToolkit();
+    const level =
+        useQuery({
+            queryKey: ['obsidian-mc', id, 'level-name'],
+            queryFn: async () => {
+                const raw = await api.readOrNull('/server.properties');
+                return (raw ? parseProperties(raw).values['level-name'] : '')?.trim() || 'world';
+            },
+            staleTime: 60_000,
+        }).data ?? 'world';
+    const offline = ['offline', 'stopped'].includes(
+        useServerResources(
+            server.attributes.uuid,
+            (r) => (r as unknown as { attributes?: { current_state?: string } })?.attributes?.current_state ?? ''
+        ).data ?? ''
+    );
     const [preset, setPreset] = useState<Preset>('world');
     const [url, setUrl] = useState('');
     const [directory, setDirectory] = useState(PRESETS.world.directory);
@@ -73,7 +91,7 @@ export default function ImporterScreen() {
 
     const choose = (p: Preset) => {
         setPreset(p);
-        setDirectory(PRESETS[p].directory);
+        setDirectory(p === 'datapack' ? `/${level}/datapacks` : PRESETS[p].directory);
         setExtract(PRESETS[p].extract);
     };
 
@@ -82,15 +100,14 @@ export default function ImporterScreen() {
         setLog([]);
         const say = (line: string) => setLog((l) => [...l, line]);
         try {
-            const target = directory.replace(/\/+$/, '') || '/';
             if (preset === 'world') {
-                const root = await api.listOrEmpty('/');
-                if (root.some((e) => e.name === 'world')) {
-                    const backup = `world-before-import-${new Date().toISOString().slice(0, 10)}`;
-                    say(`Keeping the current world as ${backup}…`);
-                    await api.rename('/', 'world', backup);
-                }
-            } else if (target !== '/') {
+                await importWorld(api, { url, archive: name, level, say });
+                await refresh();
+                toast.success(`Imported your world as ${level}. Start the server to play it.`);
+                return;
+            }
+            const target = directory.replace(/\/+$/, '') || '/';
+            if (target !== '/') {
                 const parent = target.split('/').slice(0, -1).join('/') || '/';
                 await api.mkdir(parent, target.split('/').pop()!).catch(() => undefined);
             }
@@ -105,9 +122,7 @@ export default function ImporterScreen() {
                 }
             }
             say('Done.');
-            toast.success(
-                `Imported ${name}.${preset === 'world' ? ' Check the world folder is named "world", then start the server.' : ''}`
-            );
+            toast.success(`Imported ${name}.`);
         } catch (error) {
             say(error instanceof Error ? error.message : 'The import failed.');
             toast.error('The import failed. See the log on the page.');
@@ -118,11 +133,11 @@ export default function ImporterScreen() {
 
     return (
         <Page title='Importer' description='Bring worlds, datapacks, plugins and archives in from a link.'>
-            <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'>
+            <div className='grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]'>
                 <div className='flex flex-col gap-6'>
                     <div>
                         <Step n={1}>What are you importing?</Step>
-                        <div className='grid grid-cols-2 gap-2.5 md:grid-cols-4'>
+                        <div className='grid grid-cols-2 gap-4 md:grid-cols-4'>
                             {(Object.keys(PRESETS) as Preset[]).map((p) => {
                                 const { label, icon: Glyph } = PRESETS[p];
                                 return (
@@ -132,7 +147,7 @@ export default function ImporterScreen() {
                                         aria-pressed={preset === p}
                                         onClick={() => choose(p)}
                                         className={cn(
-                                            'flex flex-col items-start gap-3 rounded-xl border p-4 text-left transition',
+                                            'flex flex-col items-start gap-4 rounded-xl border p-5 text-left transition',
                                             preset === p
                                                 ? 'border-foreground/30 bg-muted'
                                                 : 'border-border bg-card hover:bg-muted/50'
@@ -160,51 +175,67 @@ export default function ImporterScreen() {
                             their direct-download form.
                         </p>
                     </div>
-                    <div>
-                        <Step n={3}>Where it goes</Step>
-                        <input
-                            value={directory}
-                            onChange={(e) => setDirectory(e.target.value)}
-                            aria-label='Target folder'
-                            disabled={preset === 'world'}
-                            className='h-10 w-full rounded-lg border border-input-border bg-input px-3 font-mono text-sm disabled:opacity-60'
-                        />
-                    </div>
+                    {preset !== 'world' && (
+                        <div>
+                            <Step n={3}>Where it goes</Step>
+                            <input
+                                value={directory}
+                                onChange={(e) => setDirectory(e.target.value)}
+                                aria-label='Target folder'
+                                className='h-10 w-full rounded-lg border border-input-border bg-input px-3 font-mono text-sm'
+                            />
+                        </div>
+                    )}
                 </div>
                 <Panel title='Import'>
                     <dl className='flex flex-col gap-3 text-sm'>
                         <div className='flex justify-between gap-3'>
                             <dt className='text-muted-foreground'>File</dt>
-                            <dd className='truncate font-mono text-xs'>{name || '-'}</dd>
+                            <dd className='truncate font-mono text-xs'>{name || 'Add a link'}</dd>
                         </div>
                         <div className='flex justify-between gap-3'>
                             <dt className='text-muted-foreground'>Into</dt>
-                            <dd className='truncate font-mono text-xs'>{directory}</dd>
+                            <dd className='truncate font-mono text-xs'>
+                                {preset === 'world' ? `/${level}` : directory}
+                            </dd>
                         </div>
                     </dl>
-                    <div className='mt-4 flex flex-col gap-3'>
-                        <Switch
-                            checked={extract && archive}
-                            disabled={!archive}
-                            onChange={() => setExtract(!extract)}
-                            label='Extract the archive'
-                            description={archive ? 'Unpacked where it lands' : 'Only for zip and tar files'}
-                            controlPosition='end'
-                        />
-                        <Switch
-                            checked={cleanup}
-                            disabled={!extract || !archive}
-                            onChange={() => setCleanup(!cleanup)}
-                            label='Delete the archive after'
-                            controlPosition='end'
-                        />
-                    </div>
-                    {preset === 'world' && (
+                    {preset !== 'world' && (
+                        <div className='mt-4 flex flex-col gap-3'>
+                            <Switch
+                                checked={extract && archive}
+                                disabled={!archive}
+                                onChange={() => setExtract(!extract)}
+                                label='Extract the archive'
+                                description={archive ? 'Unpacked where it lands' : 'Only for zip and tar files'}
+                                controlPosition='end'
+                            />
+                            <Switch
+                                checked={cleanup}
+                                disabled={!extract || !archive}
+                                onChange={() => setCleanup(!cleanup)}
+                                label='Delete the archive after'
+                                controlPosition='end'
+                            />
+                        </div>
+                    )}
+                    {preset === 'world' && !offline && (
                         <Alert type='warning' className='mt-4'>
-                            Stop the server first. The current world is renamed, not deleted.
+                            Stop the server first, so the world is not in use.
                         </Alert>
                     )}
-                    <Button size='xlarge' className='mt-5' disabled={!valid || busy} isLoading={busy} onClick={run}>
+                    {preset === 'world' && valid && !archive && (
+                        <Alert type='warning' className='mt-4'>
+                            That link does not end in .zip or .tar.gz. A world has to be an archive.
+                        </Alert>
+                    )}
+                    <Button
+                        size='xlarge'
+                        className='mt-5'
+                        disabled={!valid || busy || (preset === 'world' && (!offline || !archive))}
+                        isLoading={busy}
+                        onClick={run}
+                    >
                         <Download className='size-4' aria-hidden /> Import
                     </Button>
                     {log.length > 0 && (

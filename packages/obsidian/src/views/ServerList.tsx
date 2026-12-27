@@ -19,6 +19,7 @@ import { usePins, useStored } from '../lib/storage';
 import { useServersMeta } from '../lib/serverMeta';
 import { usePlayerTotal } from '../lib/players';
 import Collapse from '../ui/Collapse';
+import Segmented from '../ui/Segmented';
 
 type Filter = 'all' | 'pinned' | 'running' | 'offline';
 
@@ -26,9 +27,9 @@ const power = (item: ServerListItem) => (item.state.kind === 'ready' ? item.stat
 
 function Total({ label, children }: { label: string; children: React.ReactNode }) {
     return (
-        <div className='obs-surface min-w-0 px-4 py-3.5 sm:px-5 sm:py-4'>
-            <p className='obs-eyebrow'>{label}</p>
-            <div className='obs-num mt-1.5 flex flex-wrap items-baseline gap-x-1 text-2xl font-bold tracking-tight whitespace-nowrap sm:text-3xl'>
+        <div className='obs-surface min-w-0 p-4 sm:p-5'>
+            <p className='text-xs font-medium text-muted-foreground'>{label}</p>
+            <div className='obs-num mt-1 flex flex-wrap items-baseline gap-x-1 text-xl font-bold tracking-tight whitespace-nowrap sm:text-2xl'>
                 {children}
             </div>
         </div>
@@ -46,7 +47,7 @@ function Totals({ servers, total }: { servers: readonly ServerListItem[]; total:
     );
 
     return (
-        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+        <div className='grid grid-cols-2 gap-4 lg:grid-cols-4'>
             <Total label='Servers'>{total}</Total>
             <Total label='Online'>
                 <span className={online > 0 ? 'text-success' : ''}>{online}</span>
@@ -68,7 +69,7 @@ function Totals({ servers, total }: { servers: readonly ServerListItem[]; total:
             <Total label='Memory in use'>
                 {bytes(memory)}
                 {memoryLimit > 0 && (
-                    <span className='ml-1 text-xs font-medium text-muted-foreground'>of {bytes(memoryLimit)}</span>
+                    <span className='text-sm font-medium text-muted-foreground'>/ {bytes(memoryLimit)}</span>
                 )}
             </Total>
         </div>
@@ -82,20 +83,20 @@ function Greeting({ servers }: { servers: readonly ServerListItem[] }) {
     const part = partOfDay();
 
     return (
-        <div className='mb-6'>
-            <h1 className='font-header text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]'>
+        <div>
+            <h1 className='font-header text-2xl leading-tight font-bold tracking-tight sm:text-3xl'>
                 Good {part}, {user.username}
             </h1>
-            <p className='mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground'>
+            <p className='mt-1 text-sm text-muted-foreground'>
                 {servers.length === 0
                     ? 'No servers yet.'
                     : `${up} of ${servers.length} server${servers.length === 1 ? ' is' : 's are'} up.`}
                 {switcherKey.trim() && !window.matchMedia?.('(pointer: coarse)').matches && (
-                    <>
+                    <span className='hidden sm:inline'>
                         {' '}
                         Press <kbd className='obs-kbd'>{switcherKey.trim().toUpperCase()}</kbd> anywhere to switch
                         servers.
-                    </>
+                    </span>
                 )}
             </p>
         </div>
@@ -142,34 +143,22 @@ export default function ServerList({ model, className }: ViewProps<'dashboard.se
     const grouped = sections.length > 1 || (sections[0] && sections[0][0] !== '');
 
     return (
-        <div className={cn('flex flex-col gap-5', className)}>
+        <div className={cn('flex flex-col gap-7', className)}>
             {settings.greeting && <Greeting servers={model.servers} />}
             {settings.dashboardStats && <Totals servers={model.servers} total={model.totals.servers} />}
             <Slot name='dashboard.before' />
             <div className='flex flex-wrap items-center gap-3'>
-                <div
-                    role='tablist'
-                    aria-label='Filter servers'
-                    className='flex rounded-full border border-border bg-card p-1'
-                >
-                    {(['all', 'pinned', 'running', 'offline'] as const).map((f) => (
-                        <button
-                            key={f}
-                            type='button'
-                            role='tab'
-                            aria-selected={filter === f}
-                            onClick={() => setFilter(f)}
-                            className={cn(
-                                'rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition',
-                                filter === f
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            )}
-                        >
-                            {f}
-                        </button>
-                    ))}
-                </div>
+                <Segmented
+                    label='Filter servers'
+                    value={filter}
+                    onChange={setFilter}
+                    options={[
+                        { value: 'all', label: 'All' },
+                        { value: 'pinned', label: 'Pinned' },
+                        { value: 'running', label: 'Running' },
+                        { value: 'offline', label: 'Offline' },
+                    ]}
+                />
                 {model.canViewOthers && (
                     <Switch
                         checked={others}
@@ -178,7 +167,7 @@ export default function ServerList({ model, className }: ViewProps<'dashboard.se
                         controlPosition='end'
                     />
                 )}
-                <label className='ml-auto flex h-10 w-full items-center gap-2 rounded-full border border-border bg-card px-4 sm:w-64'>
+                <label className='ml-auto flex h-11 w-full items-center gap-2 rounded-full border border-input-border bg-input px-4 focus-within:ring-2 focus-within:ring-ring sm:h-10 sm:w-64'>
                     <Search className='size-4 text-muted-foreground' aria-hidden />
                     <input
                         value={term}
@@ -208,7 +197,7 @@ export default function ServerList({ model, className }: ViewProps<'dashboard.se
             {sections.map(([group, items]) => {
                 const closed = grouped && collapsed.includes(group);
                 return (
-                    <section key={group || '_'} className='flex flex-col gap-2.5'>
+                    <section key={group || '_'} className='flex flex-col gap-4'>
                         {grouped && (
                             <button
                                 type='button'
@@ -223,13 +212,13 @@ export default function ServerList({ model, className }: ViewProps<'dashboard.se
                                     aria-hidden
                                 />
                                 {group || 'Ungrouped'}
-                                <span className='rounded-full bg-muted px-1.5 py-0.5 text-[0.6rem] tracking-normal'>
+                                <span className='rounded-full bg-muted px-1.5 py-0.5 text-[0.6875rem] tracking-normal'>
                                     {items.length}
                                 </span>
                             </button>
                         )}
                         <Collapse open={!closed}>
-                            <ul className='obs-stagger flex flex-col gap-2.5'>
+                            <ul className='obs-stagger flex flex-col gap-4'>
                                 {items.map((item, i) => (
                                     <li key={item.uuid} className='min-w-0' style={{ '--i': i } as React.CSSProperties}>
                                         <Slot name='dashboard.serverRow.before' data={item.server} />

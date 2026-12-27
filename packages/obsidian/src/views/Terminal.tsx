@@ -150,7 +150,7 @@ export default function Terminal({ model, className }: ViewProps<'server.termina
             <SpinnerOverlay visible={model.loading} size='large' />
             <div className='flex min-h-12 items-center gap-2 border-b border-border/70 py-1.5 pr-2 pl-4'>
                 <TerminalSquare className='size-4 text-muted-foreground' aria-hidden />
-                <span className='obs-eyebrow text-[0.62rem]'>Console</span>
+                <span className='obs-eyebrow text-[0.6875rem]'>Console</span>
                 {server && <ConsoleTools server={server} command={command} overlay={overlay} />}
             </div>
             {model.failed && (
@@ -203,7 +203,6 @@ export default function Terminal({ model, className }: ViewProps<'server.termina
                                         aria-selected={index === selectedIndex}
                                         tabIndex={-1}
                                         onMouseDown={(event) => event.preventDefault()}
-                                        onMouseEnter={() => setSelectedIndex(index)}
                                         onClick={() => accept(item)}
                                         className={cn(
                                             'flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left font-mono text-sm transition-colors hover:bg-muted',
@@ -213,7 +212,7 @@ export default function Terminal({ model, className }: ViewProps<'server.termina
                                         <span className='min-w-0 flex-1 truncate'>{item.text}</span>
                                         <span
                                             className={cn(
-                                                'shrink-0 rounded-full border px-2 py-0.5 font-sans text-[0.65rem] font-medium',
+                                                'shrink-0 rounded-full border px-2 py-0.5 font-sans text-[0.6875rem] font-medium',
                                                 item.source === 'history'
                                                     ? 'border-success/35 bg-success/12 text-success'
                                                     : 'border-border text-muted-foreground'

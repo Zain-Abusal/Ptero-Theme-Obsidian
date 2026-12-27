@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CircleAlert, TriangleAlert } from 'lucide-react';
-import { Alert, Button, Dialog, toast, useServerResources, useServerStartup } from '@pterodactyl/sdk';
+import { Button, Dialog, toast, useServerResources, useServerStartup } from '@pterodactyl/sdk';
 import { useObsidian } from '../../lib/settings';
 import { installCurseForgePack, installModrinthPack } from '../lib/modpack';
 import { parseProperties, serializeProperties } from '../lib/properties';
@@ -79,7 +79,8 @@ function PackDialog({ project, source, onClose }: { project: Project; source: So
                 <div className='flex flex-col gap-3 text-sm'>
                     <p className='text-muted-foreground'>
                         This downloads the pack’s mods and configs into the server and replaces files with the same
-                        names. Worlds are not touched.
+                        names. Fabric, Forge and NeoForge are installed too; Quilt needs its own egg. Worlds are not
+                        touched.
                     </p>
                     {running && (
                         <p className='flex gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning'>
@@ -135,7 +136,7 @@ export default function PacksScreen() {
 
     const setServerPack = async (project: Project) => {
         const file = await modrinthDownload(project.id, ['minecraft'], gameVersion);
-        const raw = (await api.readOrNull('/server.properties')) ?? '';
+        const raw = await api.read('/server.properties');
         const props = parseProperties(raw);
         await api.write(
             '/server.properties',
@@ -150,7 +151,7 @@ export default function PacksScreen() {
     };
 
     return (
-        <Page title='Packs' description='Modpacks, datapacks and resource packs, installed in one click.'>
+        <Page title='Packs' description='Modpacks with their loader, datapacks and resource packs.'>
             <Segmented
                 label='Pack type'
                 value={tab}
@@ -164,14 +165,10 @@ export default function PacksScreen() {
             />
             {tab === 'modpack' && (
                 <>
-                    <Alert type='info'>
-                        Fabric packs are installed completely, loader included. Forge, NeoForge and Quilt packs get
-                        their mods and configs; install the loader with a matching egg.
-                    </Alert>
                     <Browser
                         key='modpack'
                         kind='modpack'
-                        action={{ label: 'Install pack', run: async (project, source) => setPack({ project, source }) }}
+                        action={{ label: 'Install', run: async (project, source) => setPack({ project, source }) }}
                     />
                 </>
             )}

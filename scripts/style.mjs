@@ -13,7 +13,7 @@ const CODE = /\.(ts|tsx|mjs|css)$/;
 const TEXT = /\.(ts|tsx|mjs|css|md|json|yml)$/;
 
 function walk(path) {
-    if (/node_modules|\/dist|\/fonts/.test(path)) return [];
+    if (/node_modules|\/dist|\/fonts/.test(path.replaceAll('\\', '/'))) return [];
     if (statSync(path).isDirectory()) return readdirSync(path).flatMap((name) => walk(join(path, name)));
     return TEXT.test(path) ? [path] : [];
 }

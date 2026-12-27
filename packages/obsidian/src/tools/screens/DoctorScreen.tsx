@@ -1,19 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-    ArrowRight,
-    CircleCheck,
-    ExternalLink,
-    FileWarning,
-    RefreshCw,
-    Share2,
-    Sparkles,
-    Stethoscope,
-} from 'lucide-react';
-import { Alert, Badge, Button, PanelLink, Spinner, cn, fromNow, http, toast } from '@pterodactyl/sdk';
+import { ArrowRight, CircleCheck, ExternalLink, RefreshCw, Share2, Sparkles, Stethoscope } from 'lucide-react';
+import { Alert, Badge, Button, PanelLink, Spinner, fromNow, http, toast } from '@pterodactyl/sdk';
 import { analyseLog, diagnose, shareLog, tail, type Analysis, type Finding } from '../lib/doctor';
 import { useToolkit } from '../lib/useToolkit';
-import Page, { Eyebrow, Panel, Segmented } from '../ui/Page';
+import Page, { Panel, Segmented } from '../ui/Page';
 
 type Source = 'log' | 'crash' | 'console';
 
@@ -58,12 +49,14 @@ function useSources() {
 function FindingCard({ finding, id }: { finding: Finding; id: string }) {
     return (
         <li className='rounded-xl border border-border bg-card'>
-            <div className='flex flex-wrap items-start gap-3 p-4'>
-                <Badge tone={tone[finding.severity]} variant='soft' size='sm'>
-                    {finding.severity}
-                </Badge>
+            <div className='flex flex-wrap items-start gap-4 p-5'>
                 <div className='min-w-0 flex-1 basis-64'>
-                    <h3 className='font-bold tracking-tight'>{finding.title}</h3>
+                    <h3 className='flex flex-wrap items-center gap-2 font-bold tracking-tight'>
+                        {finding.title}
+                        <Badge tone={tone[finding.severity]} variant='soft' size='sm'>
+                            {finding.severity[0].toUpperCase() + finding.severity.slice(1)}
+                        </Badge>
+                    </h3>
                     <p className='mt-1 text-sm text-muted-foreground'>{finding.cause}</p>
                     <ol className='mt-3 flex list-decimal flex-col gap-1 pl-5 text-sm'>
                         {finding.fixes.map((fix) => (
@@ -74,13 +67,13 @@ function FindingCard({ finding, id }: { finding: Finding; id: string }) {
                 {finding.page && (
                     <PanelLink
                         destination={{ to: `/server/$id/mc/${finding.page}` as '/server/$id', params: { id } }}
-                        className='flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground no-underline hover:bg-muted'
+                        className='obs-chip flex min-h-9 items-center gap-1 rounded-full border border-border px-4 text-sm font-semibold text-foreground no-underline hover:bg-muted'
                     >
                         Fix it <ArrowRight className='size-3.5' aria-hidden />
                     </PanelLink>
                 )}
             </div>
-            <pre className='overflow-x-auto rounded-b-xl border-t border-border bg-terminal px-4 py-3 font-mono text-[0.72rem] leading-relaxed text-terminal-foreground'>
+            <pre className='rounded-b-xl border-t border-border bg-terminal px-5 py-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-terminal-foreground'>
                 {finding.lines.join('\n')}
             </pre>
         </li>
@@ -145,7 +138,7 @@ export default function DoctorScreen() {
                         setAnalysis(null);
                     }}
                     options={[
-                        { value: 'log', label: 'latest.log' },
+                        { value: 'log', label: 'Server log' },
                         { value: 'crash', label: 'Crash report' },
                         { value: 'console', label: 'Console' },
                     ]}
@@ -167,7 +160,7 @@ export default function DoctorScreen() {
             )}
 
             {text && (
-                <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+                <div className='grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]'>
                     <div className='min-w-0'>
                         {findings.length === 0 ? (
                             <div className='flex items-center gap-4 rounded-xl border border-border bg-card p-5'>
@@ -184,10 +177,10 @@ export default function DoctorScreen() {
                             </div>
                         ) : (
                             <>
-                                <Eyebrow className='mb-3'>
-                                    {findings.length} finding{findings.length === 1 ? '' : 's'}
-                                </Eyebrow>
-                                <ul className='flex flex-col gap-3'>
+                                <h2 className='mb-3 text-lg font-bold tracking-tight'>
+                                    {findings.length} problem{findings.length === 1 ? '' : 's'} found
+                                </h2>
+                                <ul className='flex flex-col gap-4'>
                                     {findings.map((finding) => (
                                         <FindingCard key={finding.id} finding={finding} id={id} />
                                     ))}
@@ -199,7 +192,7 @@ export default function DoctorScreen() {
                                 {analysis.problems.length === 0 && (
                                     <p className='text-sm text-muted-foreground'>mclo.gs found no problems either.</p>
                                 )}
-                                <ul className='flex flex-col gap-3'>
+                                <ul className='flex flex-col gap-4'>
                                     {analysis.problems.map((p, i) => (
                                         <li key={i} className='text-sm'>
                                             <p className='font-semibold'>{p.message}</p>
@@ -262,12 +255,6 @@ export default function DoctorScreen() {
                                     <ExternalLink className='size-3.5 shrink-0' aria-hidden />
                                 </a>
                             )}
-                        </Panel>
-                        <Panel title='Read'>
-                            <p className={cn('flex items-center gap-2 text-sm', !text && 'text-muted-foreground')}>
-                                <FileWarning className='size-4 text-muted-foreground' aria-hidden />
-                                {text.split('\n').length.toLocaleString()} lines
-                            </p>
                         </Panel>
                     </div>
                 </div>

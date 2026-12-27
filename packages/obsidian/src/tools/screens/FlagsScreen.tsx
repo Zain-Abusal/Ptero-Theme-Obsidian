@@ -32,7 +32,7 @@ import {
     type PresetId,
 } from '../lib/flags';
 import { useToolkit } from '../lib/useToolkit';
-import Page, { Eyebrow, Panel, Step, attempt } from '../ui/Page';
+import Page, { Panel, Step, attempt } from '../ui/Page';
 
 const PRESET_ICONS: Record<PresetId, typeof Sparkles> = {
     aikar: Sparkles,
@@ -53,7 +53,7 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
 
     const [selected, setSelected] = useState<PresetId>('aikar');
     const [customFlags, setCustomFlags] = useState('');
-    const [reserveHeadroom, setReserveHeadroom] = useState(false);
+    const [reserveHeadroom, setReserveHeadroom] = useState(true);
     const [includeMemory, setIncludeMemory] = useState(true);
     const [showCommand, setShowCommand] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -123,11 +123,11 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
                         <Flag className='size-5 sm:size-6' aria-hidden />
                     </span>
                     <div className='min-w-0 flex-1'>
-                        <Eyebrow>Allocated memory</Eyebrow>
+                        <p className='text-sm text-muted-foreground'>Memory for this server</p>
                         <p className='text-2xl font-bold tracking-tight'>
                             {limitMb > 0 ? formatMemory(limitMb) : 'Unlimited'}{' '}
                             <span className='text-base font-semibold text-muted-foreground'>
-                                {limitMb > 0 ? `${limitMb} MB` : `${heapMb} MB target`}
+                                {limitMb > 0 ? '' : `${heapMb} MB target`}
                             </span>
                         </p>
                         <div className='mt-1.5 flex flex-wrap gap-2'>
@@ -162,7 +162,7 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
                 {currentVar && (
                     <div className='mt-4 border-t border-border pt-4'>
                         <div className='flex items-center justify-between gap-2'>
-                            <Eyebrow>Current {currentVar.key}</Eyebrow>
+                            <p className='text-sm font-semibold'>In use now</p>
                             {currentVar.value.trim() && (
                                 <button
                                     type='button'
@@ -186,10 +186,10 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
                 )}
             </div>
 
-            <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'>
+            <div className='grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]'>
                 <div className='min-w-0'>
-                    <Step n={1}>Flag preset</Step>
-                    <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2'>
+                    <Step n={1}>Pick a preset</Step>
+                    <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
                         {FLAG_PRESETS.map((item) => {
                             const Glyph = PRESET_ICONS[item.id];
                             const isSelected = selected === item.id;
@@ -201,7 +201,7 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
                                     aria-pressed={isSelected}
                                     onClick={() => setSelected(item.id)}
                                     className={cn(
-                                        'flex items-start gap-3 rounded-xl border p-3.5 text-left transition',
+                                        'flex items-start gap-4 rounded-xl border p-5 text-left transition',
                                         isSelected
                                             ? 'border-foreground/30 bg-muted'
                                             : 'border-border bg-card hover:bg-muted/50'
@@ -238,7 +238,7 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
                     </div>
 
                     <div className='mt-7'>
-                        <Step n={2}>Generated flags</Step>
+                        <Step n={2}>Check the flags</Step>
                         <Panel
                             title={preset.label}
                             aside={
@@ -320,8 +320,8 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
                                 checked={reserveHeadroom}
                                 onChange={setReserveHeadroom}
                                 disabled={!includeMemory}
-                                label='Reserve container headroom'
-                                description={`Sets heap to ${headroomMemoryMb(baseMemoryMb)}M to leave room for off-heap memory`}
+                                label='Leave some memory free'
+                                description={`Gives Java ${headroomMemoryMb(baseMemoryMb)} MB, so the server is not killed for using too much`}
                                 controlPosition='end'
                             />
                             <Switch
@@ -334,13 +334,13 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
                         </div>
 
                         {preset.id === 'aikar' && heapMb > TWELVE_GB_MB && includeMemory && (
-                            <p className='mt-4 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground'>
+                            <p className='mt-4 rounded-lg border border-border bg-muted/40 p-4 text-xs text-muted-foreground'>
                                 Heap exceeds 12 GB, using large-heap Aikar tuning (40 / 50 / 20).
                             </p>
                         )}
 
                         {hasCommandMemory && includeMemory && (
-                            <p className='mt-3 flex gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground'>
+                            <p className='mt-3 flex gap-2 rounded-lg border border-border bg-muted/40 p-4 text-xs text-muted-foreground'>
                                 <Info className='size-4 shrink-0' aria-hidden />
                                 <span>
                                     Your startup command already passes -Xmx or MaxRAMPercentage. Turn off Include -Xms
@@ -350,7 +350,7 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
                         )}
 
                         {preset.id === 'zgc' && javaMajor !== null && javaMajor < 21 && (
-                            <p className='mt-3 flex gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning'>
+                            <p className='mt-3 flex gap-2 rounded-lg border border-warning/30 bg-warning/10 p-4 text-xs text-warning'>
                                 <TriangleAlert className='size-4 shrink-0' aria-hidden />
                                 <span>
                                     Generational ZGC needs Java 21+. Your runtime looks like Java {javaMajor}. Switch it
@@ -448,7 +448,7 @@ export default function FlagsScreen({ embedded = false }: { embedded?: boolean }
     );
     return embedded ? (
         <div className='mt-8 border-t border-border pt-8'>
-            <h2 className='text-xl font-bold tracking-tight'>JVM flags</h2>
+            <h2 className='text-xl font-bold tracking-tight'>Java performance flags</h2>
             <p className='mb-5 mt-1 text-sm text-muted-foreground'>Choose a preset, edit its flags, then apply them.</p>
             {content}
         </div>

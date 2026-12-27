@@ -14,16 +14,41 @@ export const META_FILE = '/.obsidian.json';
 
 const key = (identifier: string) => ['obsidian', 'meta', identifier] as const;
 
-async function readMeta(identifier: string): Promise<ServerMeta> {
+const read = async (identifier: string): Promise<string> => {
+    const { data } = await http.get<string>(`/api/client/servers/${identifier}/files/contents`, {
+        params: { file: META_FILE },
+        responseType: 'text',
+        transformResponse: (raw) => raw,
+    });
+    return data;
+};
+
+const parse = (raw: string): ServerMeta => {
     try {
-        const { data } = await http.get<string>(`/api/client/servers/${identifier}/files/contents`, {
-            params: { file: META_FILE },
-            responseType: 'text',
-            transformResponse: (raw) => raw,
-        });
-        const parsed = JSON.parse(data) as ServerMeta;
+        const parsed = JSON.parse(raw) as ServerMeta;
         return parsed && typeof parsed === 'object' ? parsed : {};
     } catch {
+        return {};
+    }
+};
+
+async function readMeta(identifier: string): Promise<ServerMeta> {
+    try {
+        return parse(await read(identifier));
+    } catch {
+        return {};
+    }
+}
+
+async function readMetaBeforeSaving(identifier: string): Promise<ServerMeta> {
+    try {
+        return parse(await read(identifier));
+    } catch (error) {
+        const { data } = await http.get<{ data: { attributes: { name: string } }[] }>(
+            `/api/client/servers/${identifier}/files/list`,
+            { params: { directory: '/' } }
+        );
+        if (data.data.some((entry) => `/${entry.attributes.name}` === META_FILE)) throw error;
         return {};
     }
 }
@@ -49,7 +74,7 @@ export function useSaveServerMeta(identifier: string) {
     const client = useQueryClient();
 
     return async (meta: ServerMeta) => {
-        const current = await readMeta(identifier);
+        const current = await readMetaBeforeSaving(identifier);
         const clean = Object.fromEntries(
             Object.entries({ ...current, ...meta }).filter(([, v]) => v !== undefined && v !== '' && v !== null)
         );

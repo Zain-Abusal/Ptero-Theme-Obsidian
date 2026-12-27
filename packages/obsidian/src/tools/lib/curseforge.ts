@@ -40,12 +40,14 @@ export interface CfFile {
 async function cf<T>(
     key: string,
     path: string,
-    params: Record<string, string | number | null | undefined> = {}
+    params: Record<string, string | number | null | undefined> = {},
+    signal?: AbortSignal
 ): Promise<T> {
     const query = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== '') query.set(k, String(v));
     const response = await fetch(`${API}${path}${query.size ? `?${query}` : ''}`, {
         headers: { Accept: 'application/json', 'x-api-key': key },
+        signal,
     });
     if (response.status === 403)
         throw new Error('CurseForge rejected the API key. Check it on Admin > Themes > Integrations.');
@@ -81,20 +83,26 @@ export async function cfSearch(
         loaders: readonly string[];
         offset: number;
         pageSize: number;
-    }
+    },
+    signal?: AbortSignal
 ): Promise<{ hits: Project[]; total: number }> {
-    const data = await cf<{ data: CfMod[]; pagination: { totalCount: number } }>(key, '/mods/search', {
-        gameId: MINECRAFT,
-        classId: CF_CLASS[o.kind],
-        searchFilter: o.query,
-        gameVersion: o.gameVersion,
+    const data = await cf<{ data: CfMod[]; pagination: { totalCount: number } }>(
+        key,
+        '/mods/search',
+        {
+            gameId: MINECRAFT,
+            classId: CF_CLASS[o.kind],
+            searchFilter: o.query,
+            gameVersion: o.gameVersion,
 
-        modLoaderType: o.kind === 'mod' ? cfLoaderType(o.loaders) : null,
-        sortField: 2,
-        sortOrder: 'desc',
-        index: o.offset,
-        pageSize: Math.min(o.pageSize, 50),
-    });
+            modLoaderType: o.kind === 'mod' ? cfLoaderType(o.loaders) : null,
+            sortField: 2,
+            sortOrder: 'desc',
+            index: o.offset,
+            pageSize: Math.min(o.pageSize, 50),
+        },
+        signal
+    );
 
     return { hits: data.data.map(cfToProject), total: Math.min(data.pagination.totalCount, 10_000) };
 }

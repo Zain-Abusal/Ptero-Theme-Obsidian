@@ -3,6 +3,7 @@ import { MARKER } from './minecraft';
 import { cfDownload, cfFile, cfLatestFile } from './curseforge';
 import { modrinthDownload } from './sources';
 import { fabricServerJar } from './software';
+import { installModLoader, replaceFile } from './install';
 
 export interface MrIndex {
     readonly formatVersion: number;
@@ -130,24 +131,34 @@ async function installLoader(ctx: PackContext, plan: Pick<MrPlan, 'loader' | 'mi
         log('The pack names no loader, so the current server jar is kept.');
         return;
     }
-    if (plan.loader.kind !== 'fabric') {
-        log(
-            `This pack runs on ${LOADER_NAMES[plan.loader.kind]} ${plan.loader.version}, which has to be installed with its installer. Use a ${LOADER_NAMES[plan.loader.kind]} egg or its installer jar; the mods and configs are in place.`
+    const mark = (software: LoaderKind, version: string, build: string | null | undefined) =>
+        api.write(
+            `/${MARKER}`,
+            JSON.stringify({ software, version, build, installedAt: new Date().toISOString() }, null, 2)
         );
+    const { kind, version } = plan.loader;
+    const old = plan.minecraft.startsWith('1.') && Number(plan.minecraft.split('.')[1]) < 17;
+    if (kind === 'quilt' || (kind === 'forge' && old)) {
+        log(
+            `This pack runs on ${LOADER_NAMES[kind]} ${version}, which needs a ${LOADER_NAMES[kind]} egg. The mods and configs are in place.`
+        );
+        return;
+    }
+    if (kind === 'forge' || kind === 'neoforge') {
+        log(`Installing ${LOADER_NAMES[kind]} ${version} for Minecraft ${plan.minecraft}…`);
+        await installModLoader(
+            api,
+            kind,
+            { minecraft: plan.minecraft, loader: version },
+            { maxMb: ctx.maxMb, backup: true, jar: ctx.jar, log }
+        );
+        await mark(kind, plan.minecraft, version);
         return;
     }
     log(`Installing Fabric ${plan.loader.version} for Minecraft ${plan.minecraft}…`);
     const jar = await fabricServerJar(plan.minecraft, plan.loader.version);
-    await api.remove('/', [ctx.jar]).catch(() => undefined);
-    await api.install(jar.url, '/', ctx.jar, { maxMb: ctx.maxMb });
-    await api.write(
-        `/${MARKER}`,
-        JSON.stringify(
-            { software: 'fabric', version: plan.minecraft, build: jar.build, installedAt: new Date().toISOString() },
-            null,
-            2
-        )
-    );
+    await replaceFile(api, jar.url, ctx.jar, { maxMb: ctx.maxMb, backup: true });
+    await mark('fabric', plan.minecraft, jar.build);
 }
 
 function report(log: (line: string) => void, summary: InstallSummary): void {

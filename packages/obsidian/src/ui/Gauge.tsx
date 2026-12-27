@@ -22,7 +22,7 @@ export default function Gauge({
     const colour = tone === 'danger' ? 'var(--destructive)' : tone === 'warning' ? 'var(--warning)' : 'var(--success)';
 
     return (
-        <div className={cn('obs-gauge flex items-center gap-2.5', className)}>
+        <div className={cn('obs-gauge flex min-w-0 items-center gap-2 sm:gap-2.5', className)}>
             <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className='-rotate-90 shrink-0' aria-hidden>
                 <circle cx={size / 2} cy={size / 2} r={r} fill='none' stroke='var(--border)' strokeWidth={stroke} />
                 <circle
@@ -39,9 +39,9 @@ export default function Gauge({
                     opacity={value === null ? 0.5 : 1}
                 />
             </svg>
-            <div className='w-[4.25rem] min-w-0 leading-tight'>
-                <p className='obs-eyebrow text-[0.625rem]'>{label}</p>
-                <p className='obs-num truncate text-xs font-semibold text-foreground'>{text}</p>
+            <div className='min-w-0 leading-tight sm:w-[4.25rem]'>
+                <p className='text-xs text-muted-foreground'>{label}</p>
+                <p className='obs-num truncate text-sm font-semibold text-foreground'>{text}</p>
             </div>
         </div>
     );

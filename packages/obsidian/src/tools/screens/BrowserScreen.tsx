@@ -151,7 +151,7 @@ function Installed({ directory, entries }: { directory: string; entries: { name:
     }
 
     return (
-        <div className='flex flex-col gap-3'>
+        <div className='flex flex-col gap-4'>
             <div className='flex flex-wrap items-center gap-3'>
                 <label className='flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-card px-4 sm:max-w-xs'>
                     <Search className='size-4 text-muted-foreground' aria-hidden />
@@ -173,7 +173,7 @@ function Installed({ directory, entries }: { directory: string; entries: { name:
                         key={row.file}
                         style={{ '--i': i } as React.CSSProperties}
                         className={cn(
-                            'group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40',
+                            'group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-muted/40',
                             !row.enabled && 'text-muted-foreground'
                         )}
                     >
@@ -196,9 +196,9 @@ function Installed({ directory, entries }: { directory: string; entries: { name:
                                 type='button'
                                 aria-label={`Delete ${row.name}`}
                                 onClick={() => setRemoving(row.file)}
-                                className='grid size-8 place-items-center rounded-full text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100'
+                                className='grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive'
                             >
-                                <Trash2 className='size-3.5' aria-hidden />
+                                <Trash2 className='size-4' aria-hidden />
                             </button>
                         </Tooltip>
                         {busy === row.file ? (
@@ -237,7 +237,7 @@ function Installed({ directory, entries }: { directory: string; entries: { name:
 
 function ProjectCard({ project, installed, action }: { project: Project; installed: boolean; action: ReactNode }) {
     return (
-        <li className='flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/15'>
+        <li className='flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:border-foreground/15'>
             <div className='flex items-start gap-3'>
                 {project.icon ? (
                     <img
@@ -266,22 +266,10 @@ function ProjectCard({ project, installed, action }: { project: Project; install
                 </div>
             </div>
             <p className='line-clamp-2 flex-1 text-sm text-muted-foreground'>{project.description}</p>
-            {project.tags.length > 0 && (
-                <div className='flex flex-wrap gap-1'>
-                    {project.tags.map((tag) => (
-                        <span
-                            key={tag}
-                            className='rounded-md border border-border px-1.5 py-0.5 text-[0.68rem] text-muted-foreground capitalize'
-                        >
-                            {tag}
-                        </span>
-                    ))}
-                </div>
-            )}
-            <div className='flex items-center gap-3'>
-                <span className='min-w-0 flex-1 truncate text-xs text-muted-foreground'>
-                    <strong className='text-foreground'>{compact(project.downloads)}</strong> downloads
-                    {project.updated && <> · {fromNow(project.updated)}</>}
+            <div className='flex min-h-10 items-center gap-3 border-t border-border pt-3'>
+                <span className='min-w-0 flex-1 text-xs leading-snug text-muted-foreground'>
+                    <span className='block font-semibold text-foreground'>{compact(project.downloads)} downloads</span>
+                    {project.updated && <span className='block truncate'>Updated {fromNow(project.updated)}</span>}
                 </span>
                 {installed ? (
                     <Badge tone='success' variant='soft'>
@@ -418,7 +406,7 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
             aria-pressed={category === c.id}
             onClick={() => setCategory(c.id)}
             className={cn(
-                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200',
+                'obs-chip min-h-8 rounded-full border px-3 text-xs font-medium transition-colors duration-200',
                 category === c.id
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border text-muted-foreground hover:border-foreground/20 hover:text-foreground'
@@ -429,7 +417,7 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
     );
 
     return (
-        <div className='flex flex-col gap-5'>
+        <div className='flex flex-col gap-6'>
             {hasInstalled && (
                 <Segmented
                     label='View'
@@ -442,7 +430,7 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
                             label: (
                                 <>
                                     Installed
-                                    <span className='rounded-full bg-foreground/10 px-1.5 text-[0.65rem] tabular-nums'>
+                                    <span className='rounded-full bg-foreground/10 px-1.5 text-[0.6875rem] tabular-nums'>
                                         {files.length}
                                     </span>
                                 </>
@@ -461,9 +449,9 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
                 )
             ) : (
                 <>
-                    <div className='flex flex-col gap-3'>
-                        <div className='flex flex-wrap items-center gap-2'>
-                            <label className='flex h-11 min-w-0 flex-1 basis-72 items-center gap-3 rounded-full border border-input-border bg-input px-4'>
+                    <div className='flex flex-col gap-4'>
+                        <div className='flex flex-wrap items-center gap-3'>
+                            <label className='flex h-11 min-w-0 flex-1 basis-72 items-center gap-3 rounded-full border border-input-border bg-input px-4 focus-within:ring-2 focus-within:ring-ring'>
                                 <Search className='size-4 text-muted-foreground' aria-hidden />
                                 <input
                                     value={query}
@@ -471,12 +459,12 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
                                         setQuery(e.target.value);
                                         debounced(e.target.value);
                                     }}
-                                    placeholder={`Search ${sourceLabel} for ${config.example}`}
+                                    placeholder={`Search ${config.label.toLowerCase()}`}
                                     aria-label={`Search ${config.label.toLowerCase()}`}
                                     className='h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm outline-none focus:ring-0'
                                 />
                                 <span className='h-5 w-px bg-border' aria-hidden />
-                                <span className='text-xs text-muted-foreground'>MC</span>
+                                <span className='hidden text-xs text-muted-foreground sm:inline'>Version</span>
                                 <input
                                     value={version}
                                     onChange={(e) => {
@@ -486,7 +474,7 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
                                     }}
                                     placeholder='any'
                                     aria-label='Minecraft version'
-                                    className='w-12 border-0 bg-transparent p-0 font-mono text-xs outline-none focus:ring-0'
+                                    className='w-14 border-0 bg-transparent p-0 text-sm outline-none focus:ring-0'
                                 />
                             </label>
                             {sources.length > 1 && (
@@ -504,14 +492,14 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
                         </div>
                         {showCategories && (kind === 'plugin' || kind === 'mod') && (
                             <div className='flex flex-col'>
-                                <div className='flex flex-wrap items-center gap-1.5'>
+                                <div className='flex flex-wrap items-center gap-2'>
                                     {primaryCategories.map(categoryChip)}
                                     {extraCategories.length > 0 && (
                                         <button
                                             type='button'
                                             aria-expanded={moreCategories}
                                             onClick={() => setMoreCategories(!moreCategories)}
-                                            className='flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground'
+                                            className='obs-chip flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground'
                                         >
                                             {moreCategories ? 'Less' : `${extraCategories.length} more`}
                                             <ChevronDown
@@ -525,30 +513,27 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
                                     )}
                                 </div>
                                 <Collapse open={moreCategories || extraCategories.some((c) => c.id === category)}>
-                                    <div className='flex flex-wrap gap-1.5 pt-1.5'>
-                                        {extraCategories.map(categoryChip)}
-                                    </div>
+                                    <div className='flex flex-wrap gap-2 pt-2'>{extraCategories.map(categoryChip)}</div>
                                 </Collapse>
                             </div>
                         )}
-                        <p className='text-xs text-muted-foreground'>
-                            Matched to{' '}
-                            {software && software.software !== 'unknown'
-                                ? softwareLabel[software.software]
-                                : 'this server'}{' '}
-                            {activeVersion || 'on any version'}
-                            {folder && `, installs to ${folder}`}
-                        </p>
                     </div>
 
                     <section>
-                        <div className='mb-3 flex flex-wrap items-baseline justify-between gap-2'>
+                        <div className='mb-5'>
                             <h2 className='text-lg font-bold tracking-tight'>
-                                {term ? `Results for "${term}"` : 'Popular'}
+                                {term ? `Results for "${term}"` : `Popular on ${sourceLabel}`}
                             </h2>
-                            {!term && (
-                                <span className='text-xs text-muted-foreground'>Most downloaded on {sourceLabel}</span>
-                            )}
+                            <p className='mt-1 text-sm text-muted-foreground'>
+                                Showing {config.label.toLowerCase()} for{' '}
+                                {kind !== 'modpack' &&
+                                kind !== 'resourcepack' &&
+                                software &&
+                                software.software !== 'unknown'
+                                    ? `${softwareLabel[software.software]} `
+                                    : 'Minecraft '}
+                                {activeVersion || 'on any version'}
+                            </p>
                         </div>
                         {results.isLoading && <Spinner size='large' centered />}
                         {results.isError && <Alert type='danger'>{(results.error as Error).message}</Alert>}
@@ -565,7 +550,7 @@ export function Browser({ kind, directory, action }: { kind: Kind; directory?: s
                                 </EmptyHeader>
                             </Empty>
                         )}
-                        <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
+                        <ul className='grid gap-5 sm:grid-cols-2 2xl:grid-cols-3'>
                             {hits.map((project) => (
                                 <ProjectCard
                                     key={`${project.source}:${project.id}`}

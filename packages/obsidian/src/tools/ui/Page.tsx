@@ -16,13 +16,13 @@ export default function Page({
 }) {
     return (
         <ServerContentBlock title={title}>
-            <div className={cn('flex flex-col gap-6', className)}>
-                <header className='flex flex-wrap items-end gap-4'>
+            <div className={cn('flex flex-col gap-8', className)}>
+                <header className='flex flex-col gap-4 sm:flex-row sm:items-center'>
                     <div className='min-w-0 flex-1'>
-                        <h1 className='font-header text-3xl font-bold tracking-tight'>{title}</h1>
-                        <p className='mt-1 text-sm text-muted-foreground'>{description}</p>
+                        <h1 className='font-header text-2xl font-bold tracking-tight sm:text-3xl'>{title}</h1>
+                        <p className='mt-2 text-sm text-muted-foreground'>{description}</p>
                     </div>
-                    {actions}
+                    {actions && <div className='flex shrink-0 flex-wrap gap-2'>{actions}</div>}
                 </header>
                 {children}
             </div>
@@ -42,14 +42,14 @@ export function Panel({
     className?: string;
 }) {
     return (
-        <section className={cn('rounded-xl border border-border bg-card', className)}>
+        <section className={cn('min-w-0 rounded-xl border border-border bg-card', className)}>
             {title && (
-                <div className='flex items-center gap-3 border-b border-border px-5 py-3'>
+                <div className='flex min-h-12 items-center gap-3 border-b border-border px-5 py-4 sm:px-6'>
                     <h2 className='flex-1 text-sm font-semibold'>{title}</h2>
                     {aside}
                 </div>
             )}
-            <div className='p-5'>{children}</div>
+            <div className='p-5 sm:p-6'>{children}</div>
         </section>
     );
 }
@@ -71,11 +71,11 @@ export { default as Segmented } from '../../ui/Segmented';
 
 export function Step({ n, children }: { n: number; children: ReactNode }) {
     return (
-        <div className='mb-3 flex items-center gap-2.5'>
-            <span className='grid size-5 place-items-center rounded-full bg-foreground text-[0.65rem] font-bold text-background'>
+        <div className='mb-4 flex items-center gap-3'>
+            <span className='grid size-6 place-items-center rounded-full bg-secondary text-xs font-bold text-foreground'>
                 {n}
             </span>
-            <Eyebrow>{children}</Eyebrow>
+            <h2 className='text-sm font-semibold'>{children}</h2>
         </div>
     );
 }

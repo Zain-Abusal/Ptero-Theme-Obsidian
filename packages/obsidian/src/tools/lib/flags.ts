@@ -104,9 +104,7 @@ export const FLAG_PRESETS: readonly FlagPreset[] = [
             return [
                 `-Xms${mem}M`,
                 `-Xmx${mem}M`,
-                '-XX:+UnlockExperimentalVMOptions',
                 '-XX:+UseShenandoahGC',
-                '-XX:ShenandoahGCMode=iu',
                 '-XX:+AlwaysPreTouch',
                 '-XX:+DisableExplicitGC',
             ].join(' ');

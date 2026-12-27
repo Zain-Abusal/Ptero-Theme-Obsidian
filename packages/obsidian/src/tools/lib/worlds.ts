@@ -78,4 +78,78 @@ export async function downloadUrl(id: string, file: string): Promise<string> {
     return data.attributes.url;
 }
 
-export const asideName = (name: string, date = new Date()) => `${name}-old-${date.toISOString().slice(0, 10)}`;
+export const asideName = (name: string, date = new Date()) =>
+    `${name}-old-${date.toISOString().slice(0, 16).replace('T', '-').replace(':', '')}`;
+
+export const DIMENSIONS = ['nether', 'the_end'] as const;
+
+export const asideMoves = (world: World, date = new Date()): { from: string; to: string }[] => {
+    const aside = asideName(world.name, date);
+    return [
+        { from: world.name, to: aside },
+        ...world.dimensions.map((d) => ({ from: `${world.name}_${d}`, to: `${aside}_${d}` })),
+    ];
+};
+
+export async function locateWorld(api: Pick<ServerApi, 'list'>, folder: string, depth = 0): Promise<string | null> {
+    const entries = await api.list(`/${folder}`);
+    if (entries.some((e) => e.isFile && e.name === 'level.dat')) return folder;
+    if (depth >= 3) return null;
+    const folders = entries
+        .filter((e) => !e.isFile && e.name !== '__MACOSX')
+        .sort(
+            (a, b) =>
+                Number(/_(nether|the_end)$/i.test(a.name)) - Number(/_(nether|the_end)$/i.test(b.name)) ||
+                a.name.localeCompare(b.name)
+        );
+    for (const entry of folders) {
+        const found = await locateWorld(api, `${folder}/${entry.name}`, depth + 1);
+        if (found) return found;
+    }
+    return null;
+}
+
+export async function importWorld(
+    api: ServerApi,
+    { url, archive, level, say }: { url: string; archive: string; level: string; say: (line: string) => void }
+): Promise<void> {
+    const stamp = new Date();
+    const temporary = `obsidian-import-${stamp.getTime()}`;
+    await api.mkdir('/', temporary);
+    try {
+        say(`Downloading ${archive}…`);
+        await api.pull(url, `/${temporary}`, archive);
+        say('Unpacking it…');
+        await api.decompress(`/${temporary}`, archive);
+        await api.remove(`/${temporary}`, [archive]);
+        const found = await locateWorld(api, temporary);
+        if (!found) throw new Error('That archive holds no Minecraft world (no level.dat). Nothing was changed.');
+
+        const root = (await api.list('/')).map((e) => e.name);
+        const parent = found.split('/').slice(0, -1).join('/');
+        const siblings = parent ? (await api.list(`/${parent}`)).map((e) => e.name) : [];
+        const original = found.split('/').pop()!;
+        const current: World = {
+            name: level,
+            dimensions: DIMENSIONS.filter((d) => root.includes(`${level}_${d}`)),
+        };
+        if (root.includes(level)) {
+            say(`Keeping your current world as ${asideName(level, stamp)}…`);
+            for (const move of asideMoves(current, stamp)) await api.rename('/', move.from, move.to);
+        }
+        try {
+            await api.rename('/', found, level);
+        } catch (error) {
+            if (root.includes(level))
+                for (const move of asideMoves(current, stamp))
+                    await api.rename('/', move.to, move.from).catch(() => undefined);
+            throw error;
+        }
+        for (const d of DIMENSIONS)
+            if (siblings.includes(`${original}_${d}`))
+                await api.rename('/', `${parent}/${original}_${d}`, `${level}_${d}`);
+        say('Done.');
+    } finally {
+        await api.remove('/', [temporary]).catch(() => undefined);
+    }
+}

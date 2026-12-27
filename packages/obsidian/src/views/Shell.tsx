@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
     ChevronDown,
+    ChevronsUpDown,
     LayoutGrid,
     LogOut,
     Menu,
     Moon,
     Paintbrush,
-    Palette,
     Play,
     RotateCw,
     Shield,
@@ -56,6 +56,8 @@ import { useActiveIndicator } from '../lib/indicator';
 import { SURFACES, useSurface, withTransition } from '../lib/surface';
 import { defaultTint, useServerMeta } from '../lib/serverMeta';
 import { usePlayerCount } from '../lib/players';
+import { useOverview } from '../lib/backend';
+import RegionTag from '../ui/RegionTag';
 
 const CustomizeServer = lazy(() => import('./CustomizeServer'));
 
@@ -78,28 +80,32 @@ function Announcement() {
     }[settings.bannerTone];
 
     return (
-        <div
-            role={settings.bannerTone === 'info' ? 'status' : 'alert'}
-            className={cn('flex items-center justify-between gap-3 border-b px-4 py-3 text-sm sm:px-6 lg:px-8', tone)}
-        >
-            <p className='min-w-0 flex-1'>
-                {message}
-                {link && (
-                    <a href={link} target='_blank' rel='noopener noreferrer' className='ml-2 font-semibold underline'>
-                        Details
-                    </a>
+        <div role={settings.bannerTone === 'info' ? 'status' : 'alert'} className={cn('border-b text-sm', tone)}>
+            <div className='page-width flex items-center justify-between gap-3 py-2.5'>
+                <p className='min-w-0 flex-1'>
+                    {message}
+                    {link && (
+                        <a
+                            href={link}
+                            target='_blank'
+                            rel='noopener noreferrer'
+                            className='ml-2 font-semibold underline'
+                        >
+                            Details
+                        </a>
+                    )}
+                </p>
+                {settings.bannerDismissible && (
+                    <button
+                        type='button'
+                        aria-label='Dismiss announcement'
+                        onClick={() => setDismissed(message)}
+                        className='grid size-8 shrink-0 place-items-center rounded-lg hover:bg-background/50'
+                    >
+                        <X className='size-4' aria-hidden />
+                    </button>
                 )}
-            </p>
-            {settings.bannerDismissible && (
-                <button
-                    type='button'
-                    aria-label='Dismiss announcement'
-                    onClick={() => setDismissed(message)}
-                    className='grid size-8 shrink-0 place-items-center rounded-lg hover:bg-background/50'
-                >
-                    <X className='size-4' aria-hidden />
-                </button>
-            )}
+            </div>
         </div>
     );
 }
@@ -123,12 +129,10 @@ function Brand({ model }: { model: AppLayoutModel }) {
     );
 }
 
-const QUIET_GROUPS = ['Tools', 'Configuration'];
-
 function Group({ name, items, children }: { name: string; items?: readonly NavItem[]; children: ReactNode }) {
-    const [state, setState] = useStored<Record<string, boolean>>('groups', {});
+    const [state, setState] = useStored<Record<string, boolean>>('nav-groups', {});
     const holdsActive = useActiveNavItem(items ?? []) !== undefined;
-    const open = holdsActive || (state[name] ?? !QUIET_GROUPS.includes(name));
+    const open = holdsActive || (state[name] ?? true);
 
     return (
         <div className='flex flex-col'>
@@ -136,16 +140,16 @@ function Group({ name, items, children }: { name: string; items?: readonly NavIt
                 type='button'
                 aria-expanded={open}
                 onClick={() => setState({ ...state, [name]: !open })}
-                className='obs-eyebrow group mt-3 flex items-center justify-between rounded-md px-3 py-1.5 text-left text-[0.65rem] transition-colors hover:text-foreground'
+                className='obs-eyebrow group mt-5 flex min-h-7 items-center justify-between rounded-md px-3 text-left transition-colors hover:text-foreground'
             >
                 {name}
                 <ChevronDown
-                    className={cn('size-3 transition-transform duration-200', !open && '-rotate-90')}
+                    className={cn('size-3.5 transition-transform duration-200', !open && '-rotate-90')}
                     aria-hidden
                 />
             </button>
             <Collapse open={open}>
-                <div className='flex flex-col gap-0.5 pt-0.5'>{children}</div>
+                <div className='flex flex-col gap-1 pt-1'>{children}</div>
             </Collapse>
         </div>
     );
@@ -156,7 +160,7 @@ function NavList({ items }: { items: readonly NavItem[] }) {
         <Navigation items={items}>
             {(item, { badge }) => (
                 <NavigationLink item={item} className='obs-nav-link'>
-                    {item.icon && <NamedIcon name={item.icon} size={16} aria-hidden />}
+                    <NamedIcon name={item.icon ?? 'circle-dot'} size={16} aria-hidden />
                     <span className='min-w-0 flex-1 truncate'>{item.label}</span>
                     {badge}
                 </NavigationLink>
@@ -192,7 +196,7 @@ function PowerButton({
                 disabled={disabled}
                 onClick={onClick}
                 className={cn(
-                    'grid h-8 flex-1 place-items-center rounded-lg transition disabled:cursor-not-allowed disabled:opacity-35',
+                    'flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-35',
                     className
                 )}
             >
@@ -215,21 +219,18 @@ function SidebarServer({ area }: { area: ServerArea }) {
             .finally(() => setSending(false));
     };
 
-    const meta = useServerMeta(area.identifier);
-    const tint = meta.color ?? defaultTint(area.uuid);
     const players = usePlayerCount(address, state === 'running');
+    const overview = useOverview(area.identifier).data;
     const [customizing, setCustomizing] = useState(false);
 
     return (
-        <div
-            className='obs-surface relative mt-1 flex flex-col gap-3 overflow-hidden p-3 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r-full before:bg-(--obs-tint)'
-            style={{ '--obs-tint': tint } as React.CSSProperties}
-        >
+        <div className='obs-surface relative mt-2 flex flex-col gap-4 p-4'>
             <div className='flex items-center gap-3'>
                 <ServerIcon identifier={area.identifier} uuid={area.uuid} size={40} />
                 <div className='min-w-0 flex-1'>
                     <p className='truncate text-sm font-bold tracking-tight'>{area.name}</p>
-                    {address && <p className='truncate font-mono text-[0.7rem] text-muted-foreground'>{address}</p>}
+                    {address && <p className='truncate font-mono text-xs text-muted-foreground'>{address}</p>}
+                    <RegionTag region={overview?.region} className='mt-0.5' />
                 </div>
                 {can(server, 'file.update') && (
                     <Tooltip content='Customize'>
@@ -237,15 +238,15 @@ function SidebarServer({ area }: { area: ServerArea }) {
                             type='button'
                             aria-label='Customize this server'
                             onClick={() => setCustomizing(true)}
-                            className='grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground'
+                            className='grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground'
                         >
-                            <Paintbrush className='size-3.5' aria-hidden />
+                            <Paintbrush className='size-4' aria-hidden />
                         </button>
                     </Tooltip>
                 )}
             </div>
-            <div className='flex items-center justify-between gap-2 text-[0.7rem]'>
-                <span className='obs-eyebrow flex items-center gap-1.5 text-[0.65rem] text-foreground'>
+            <div className='flex flex-wrap items-center justify-between gap-2 text-xs'>
+                <span className='flex items-center gap-2 font-semibold text-foreground'>
                     <StatusDot tone={stateTone(state)} className={state === 'running' ? 'obs-live' : undefined} />
                     {state ? stateLabel[state] : 'Connecting'}
                 </span>
@@ -321,7 +322,7 @@ function Sidebar({ model }: { model: AppLayoutModel }) {
                 }
             >
                 <span className='obs-indicator' aria-hidden />
-                <nav aria-label='Main' className='mt-3 flex flex-col gap-0.5'>
+                <nav aria-label='Main' className='mt-4 flex flex-col gap-1'>
                     <Slot name='nav.items.before' compact />
                     <PanelLink destination={{ to: '/' }} exact className='obs-nav-link'>
                         <LayoutGrid aria-hidden />
@@ -367,21 +368,42 @@ function Sidebar({ model }: { model: AppLayoutModel }) {
     );
 }
 
-function SurfaceMenu() {
+function UserMenu({ model }: { model: AppLayoutModel }) {
     const [surface, setSurface] = useSurface();
+    const { user, scheme, setScheme } = model;
+    const SchemeIcon = scheme === 'dark' ? Sun : Moon;
 
     return (
         <DropdownMenu
-            triggerClassName='grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground'
+            className='w-full'
+            triggerClassName='flex w-full min-w-0 items-center gap-2.5 rounded-xl p-2 text-left transition hover:bg-sidebar-accent'
             triggerContent={
                 <>
-                    <Palette className='size-4' aria-hidden />
-                    <span className='sr-only'>Surface</span>
+                    <Avatar name={user.uuid} image={user.avatar} size={32} />
+                    <span className='min-w-0 flex-1'>
+                        <span className='block truncate text-sm font-semibold text-foreground'>{user.username}</span>
+                        <span className='block truncate text-xs text-muted-foreground' title={user.email}>
+                            {user.email}
+                        </span>
+                    </span>
+                    <ChevronsUpDown className='size-4 shrink-0 text-muted-foreground' aria-hidden />
+                    <span className='sr-only'>Account and appearance</span>
                 </>
             }
         >
+            {setScheme && (
+                <DropdownMenu.Item
+                    icon={SchemeIcon}
+                    onClick={() => withTransition(() => setScheme(scheme === 'dark' ? 'light' : 'dark'))}
+                >
+                    {scheme === 'dark' ? 'Light mode' : 'Dark mode'}
+                </DropdownMenu.Item>
+            )}
+            <DropdownMenu.Item icon={LogOut} onClick={model.signOut}>
+                Sign out
+            </DropdownMenu.Item>
             <DropdownMenu.Item checked={surface === null} onClick={() => setSurface(null)}>
-                Panel default
+                Panel colours
             </DropdownMenu.Item>
             {SURFACES.map((s) => (
                 <DropdownMenu.Item key={s.id} checked={surface === s.id} onClick={() => setSurface(s.id)}>
@@ -392,54 +414,6 @@ function SurfaceMenu() {
                 </DropdownMenu.Item>
             ))}
         </DropdownMenu>
-    );
-}
-
-function UserCard({ model }: { model: AppLayoutModel }) {
-    const { user, scheme, setScheme } = model;
-    const SchemeIcon = scheme === 'dark' ? Sun : Moon;
-
-    return (
-        <div className='obs-surface flex items-center gap-2.5 p-2'>
-            <PanelLink
-                destination={{ to: '/account' }}
-                className='flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 no-underline hover:bg-muted'
-            >
-                <Avatar name={user.uuid} image={user.avatar} size={30} />
-                <span className='min-w-0'>
-                    <span className='block truncate text-sm font-semibold text-foreground'>{user.username}</span>
-                    <span className='block truncate text-[0.7rem] text-muted-foreground'>{user.email}</span>
-                </span>
-            </PanelLink>
-            <SurfaceMenu />
-            {setScheme && (
-                <Tooltip content={scheme === 'dark' ? 'Light scheme' : 'Dark scheme'}>
-                    <button
-                        type='button'
-                        aria-label={scheme === 'dark' ? 'Use the light scheme' : 'Use the dark scheme'}
-                        onClick={(event) =>
-                            withTransition(() => setScheme(scheme === 'dark' ? 'light' : 'dark'), {
-                                x: event.clientX,
-                                y: event.clientY,
-                            })
-                        }
-                        className='grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground'
-                    >
-                        <SchemeIcon className='size-4 transition-transform duration-500 hover:rotate-45' aria-hidden />
-                    </button>
-                </Tooltip>
-            )}
-            <Tooltip content='Sign out'>
-                <button
-                    type='button'
-                    aria-label='Sign out'
-                    onClick={model.signOut}
-                    className='grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground'
-                >
-                    <LogOut className='size-4' aria-hidden />
-                </button>
-            </Tooltip>
-        </div>
     );
 }
 
@@ -471,6 +445,17 @@ export default function Shell({ model, children }: ViewProps<'layout.app'>) {
 
     useEffect(() => setOpen(false), [pathname]);
     useEffect(() => {
+        if (!open) return;
+        const onKey = (event: globalThis.KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+        const overflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.body.style.overflow = overflow;
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+    useEffect(() => {
         if (area.kind === 'server') touch(area.identifier);
     }, [area.kind === 'server' ? area.identifier : null]);
 
@@ -489,9 +474,8 @@ export default function Shell({ model, children }: ViewProps<'layout.app'>) {
             <aside
                 id='obsidian-sidebar'
                 className={cn(
-                    'z-50 flex-col gap-1 border-r border-sidebar-border bg-sidebar px-3 pt-3 pb-3',
-                    'fixed inset-y-0 left-0 w-[min(18rem,85vw)] overflow-y-auto lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-sidebar lg:shrink-0',
-                    'scrollbar-thin scrollbar-thumb-(--scrollbar-thumb)',
+                    'z-50 flex-col border-r border-sidebar-border bg-sidebar',
+                    'fixed inset-y-0 left-0 w-[min(18rem,85vw)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-sidebar lg:shrink-0',
                     open ? 'flex' : 'hidden'
                 )}
             >
@@ -499,32 +483,36 @@ export default function Shell({ model, children }: ViewProps<'layout.app'>) {
                     type='button'
                     aria-label='Close menu'
                     onClick={() => setOpen(false)}
-                    className='absolute top-4 right-3 grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted lg:hidden'
+                    className='absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted lg:hidden'
                 >
-                    <X className='size-4' aria-hidden />
+                    <X className='size-5' aria-hidden />
                 </button>
-                <Sidebar model={model} />
-                <div className='mt-auto pt-4'>
-                    <UserCard model={model} />
+                <div className='obs-sidebar-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-4'>
+                    <Sidebar model={model} />
+                </div>
+                <div className='border-t border-sidebar-border p-2'>
+                    <UserMenu model={model} />
                 </div>
             </aside>
             <div className='relative z-1 flex min-w-0 flex-1 flex-col'>
                 <Announcement />
-                <header className='obs-topbar sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-transparent bg-background/92 px-4 sm:px-6 lg:px-8'>
-                    <button
-                        type='button'
-                        aria-expanded={open}
-                        aria-controls='obsidian-sidebar'
-                        aria-label='Open menu'
-                        onClick={() => setOpen(true)}
-                        className='grid size-9 place-items-center rounded-full border border-border bg-card text-muted-foreground lg:hidden'
-                    >
-                        <Menu className='size-4' aria-hidden />
-                    </button>
-                    <Switcher area={area} />
-                    <Crumb area={area} />
-                    <div className='ml-auto'>
-                        <View name='app.search' />
+                <header className='obs-topbar sticky top-0 z-30 border-b border-border/60 bg-background/95'>
+                    <div className='page-width flex h-16 items-center gap-3'>
+                        <button
+                            type='button'
+                            aria-expanded={open}
+                            aria-controls='obsidian-sidebar'
+                            aria-label='Open menu'
+                            onClick={() => setOpen(true)}
+                            className='grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground lg:hidden'
+                        >
+                            <Menu className='size-4' aria-hidden />
+                        </button>
+                        <Switcher area={area} />
+                        <Crumb area={area} />
+                        <div className='ml-auto shrink-0'>
+                            <View name='app.search' />
+                        </div>
                     </div>
                 </header>
                 <Main className='min-w-0 flex-1'>{children}</Main>

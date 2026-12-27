@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, test } from 'vitest';
+import { act } from '@testing-library/react';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -43,9 +44,10 @@ const VIEWS: [string, string, string | undefined, boolean][] = [
 ];
 
 for (const [file, view, fixture, needsUser] of VIEWS) {
-    test.skipIf(!out)(`preview ${file}`, () => {
+    test.skipIf(!out)(`preview ${file}`, async () => {
         if (needsUser) host = createExtensionTestHost();
         rendered = renderView(view as never, { themes, fixture } as never);
+        await act(() => new Promise((resolve) => setTimeout(resolve, 800)));
         const html = rendered.container.innerHTML;
         if (!html) throw new Error(`${view} rendered nothing`);
         for (const [scheme, surface] of [

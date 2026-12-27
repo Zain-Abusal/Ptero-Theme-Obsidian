@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCurrentServerRequired } from '@pterodactyl/sdk';
 import { serverApi } from './api';
-import { detect, loadersFor, type Installed } from './minecraft';
+import { detect, isProxy, loadersFor, type Installed } from './minecraft';
 
 export function useToolkit() {
     const server = useCurrentServerRequired();
@@ -23,7 +23,7 @@ export function useToolkit() {
         installed: installed.data as Installed | undefined,
         loading: installed.isLoading,
         loaders: loadersFor(software),
-        gameVersion: installed.data?.version ?? null,
+        gameVersion: isProxy(software) ? null : (installed.data?.version ?? null),
         refresh: () => client.invalidateQueries({ queryKey: ['obsidian-mc', id] }),
     };
 }

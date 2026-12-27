@@ -168,7 +168,7 @@ function PluginIcon({
         />
     ) : (
         <span
-            className='grid shrink-0 place-items-center rounded-md border border-border bg-muted text-[0.6rem] font-bold'
+            className='grid shrink-0 place-items-center rounded-md border border-border bg-muted text-[0.6875rem] font-bold'
             style={{ width: size, height: size }}
         >
             {item.name.slice(0, 2)}
@@ -209,7 +209,7 @@ function KitCard({
                 type='button'
                 aria-expanded={open}
                 onClick={onToggle}
-                className='flex w-full flex-col gap-4 p-5 text-left'
+                className='flex w-full flex-col gap-5 p-5 text-left sm:p-6'
             >
                 <span className='flex items-start gap-3'>
                     <span className='grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-muted'>
@@ -229,13 +229,13 @@ function KitCard({
                 </span>
                 <span className='text-sm text-muted-foreground'>{kit.description}</span>
                 <span className='flex items-center gap-3'>
-                    <span className='flex -space-x-1.5'>
-                        {kit.items.slice(0, 5).map((item) => (
+                    <span className='flex gap-1'>
+                        {kit.items.slice(0, 4).map((item) => (
                             <PluginIcon key={item.name} item={item} icons={icons} size={24} />
                         ))}
-                        {kit.items.length > 5 && (
-                            <span className='grid size-6 place-items-center rounded-md border border-border bg-muted text-[0.6rem] font-semibold'>
-                                +{kit.items.length - 5}
+                        {kit.items.length > 4 && (
+                            <span className='grid size-6 place-items-center rounded-md border border-border bg-muted text-[0.6875rem] font-semibold'>
+                                +{kit.items.length - 4}
                             </span>
                         )}
                     </span>
@@ -284,7 +284,7 @@ export default function KitsScreen() {
     const folder = useDirectory('/plugins');
     const names = (folder.data ?? []).map((e) => e.name);
     const icons = useKitIcons();
-    const [expanded, setExpanded] = useState<string | null>(kits[0]?.id ?? null);
+    const [expanded, setExpanded] = useState<string | null>(null);
     const [installing, setInstalling] = useState<Kit | null>(null);
     const modded = installed ? isModded(installed.software) : false;
 
@@ -299,7 +299,7 @@ export default function KitsScreen() {
                     first.
                 </Alert>
             )}
-            <ul className='gap-4 md:columns-2 xl:columns-3 [&>li]:mb-4 [&>li]:break-inside-avoid'>
+            <ul className='grid items-start gap-5 md:grid-cols-2 2xl:grid-cols-3'>
                 {kits.map((kit) => (
                     <KitCard
                         key={kit.id}

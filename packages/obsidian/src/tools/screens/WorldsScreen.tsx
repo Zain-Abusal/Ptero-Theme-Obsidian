@@ -31,8 +31,8 @@ import {
 import { parseProperties, serializeProperties } from '../lib/properties';
 import { looksInstalled } from '../lib/sources';
 import { useDirectory, useToolkit } from '../lib/useToolkit';
-import { asideName, compress, downloadUrl, findWorlds, type World } from '../lib/worlds';
-import Page, { Panel, attempt } from '../ui/Page';
+import { asideMoves, asideName, compress, downloadUrl, findWorlds, type World } from '../lib/worlds';
+import Page, { attempt } from '../ui/Page';
 
 function useRunning(uuid: string) {
     const { data } = useServerResources(uuid, (r) => r);
@@ -151,11 +151,13 @@ export default function WorldsScreen() {
     const activate = (world: World) =>
         run(
             `active:${world.name}`,
-            () =>
-                api.write(
+            async () => {
+                const props = parseProperties(await api.read('/server.properties'));
+                await api.write(
                     '/server.properties',
-                    serializeProperties(data.data!.props, { ...data.data!.props.values, 'level-name': world.name })
-                ),
+                    serializeProperties(props, { ...props.values, 'level-name': world.name })
+                );
+            },
             `${world.name} loads on the next start.`
         );
 
@@ -166,7 +168,10 @@ export default function WorldsScreen() {
             `download:${world.name}`,
             async () => {
                 const name = await archive(world);
-                window.open(await downloadUrl(id, `/${name}`), '_blank', 'noopener');
+                const link = document.createElement('a');
+                link.href = await downloadUrl(id, `/${name}`);
+                link.download = name;
+                link.click();
             },
             'Archive ready; your download is starting. The archive stays in the server root.'
         );
@@ -177,7 +182,7 @@ export default function WorldsScreen() {
             `reset:${world.name}`,
             async () => {
                 if (hardDelete) await api.remove('/', folders);
-                else for (const folder of folders) await api.rename('/', folder, asideName(folder));
+                else for (const move of asideMoves(world)) await api.rename('/', move.from, move.to);
             },
             hardDelete
                 ? `${world.name} deleted. A fresh world generates on the next start.`
@@ -217,13 +222,13 @@ export default function WorldsScreen() {
                     </EmptyHeader>
                 </Empty>
             )}
-            <ul className='grid gap-4 xl:grid-cols-2'>
+            <ul className='grid items-start gap-5 xl:grid-cols-2'>
                 {worlds.map((world) => {
                     const active = world.name === level;
                     return (
                         <li
                             key={world.name}
-                            className='flex flex-col gap-4 rounded-xl border border-border bg-card p-5'
+                            className='flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:p-6'
                         >
                             <div className='flex items-start gap-3'>
                                 <span className='grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-muted'>
@@ -239,7 +244,6 @@ export default function WorldsScreen() {
                                         )}
                                     </p>
                                     <p className='mt-1 flex flex-wrap gap-1.5 text-xs text-muted-foreground'>
-                                        <span className='rounded-md border border-border px-1.5 py-0.5'>Overworld</span>
                                         {world.dimensions.includes('nether') && (
                                             <span className='flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5'>
                                                 <Flame className='size-3' aria-hidden /> Nether
@@ -253,7 +257,7 @@ export default function WorldsScreen() {
                                     </p>
                                     {active && data.data?.seed && (
                                         <p className='mt-2 truncate font-mono text-xs text-muted-foreground'>
-                                            seed {data.data.seed}
+                                            Seed {data.data.seed}
                                         </p>
                                     )}
                                 </div>
@@ -303,9 +307,10 @@ export default function WorldsScreen() {
                                 </Button>
                             </div>
                             {active && (
-                                <Panel title='Pre-generate' className='bg-background/40'>
+                                <div className='border-t border-border pt-4'>
+                                    <h3 className='mb-3 text-sm font-semibold'>Generate chunks ahead of time</h3>
                                     <Pregenerate world={world.name} running={running} />
-                                </Panel>
+                                </div>
                             )}
                         </li>
                     );

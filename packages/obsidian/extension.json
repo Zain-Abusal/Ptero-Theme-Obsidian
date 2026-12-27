@@ -3,9 +3,13 @@
     "id": "obsidian",
     "type": "theme",
     "name": "Obsidian",
-    "version": "1.4.0",
-    "description": "A configurable Pterodactyl theme with a Minecraft toolkit, console autocomplete, editable startup flag presets, and responsive file editing.",
+    "version": "1.5.0",
+    "description": "A configurable Pterodactyl theme with a Minecraft toolkit, editable startup command and eggs, subdomains and custom domains, region display, and an MCP server for AI agents.",
     "icon": "gem",
+    "provider": "ObsidianTheme\\ObsidianProvider",
+    "autoload": {
+        "ObsidianTheme\\": "server"
+    },
     "requires": {
         "panel": "^2.0.0-dev",
         "sdk": ">=2.0.0-beta.5 <3.0"
@@ -209,6 +213,34 @@
                 "when": {
                     "runtime": true
                 }
+            },
+            {
+                "id": "domains",
+                "area": "server",
+                "path": "domains",
+                "nav": {
+                    "label": "Domains",
+                    "icon": "globe",
+                    "group": "Tools"
+                },
+                "permission": [
+                    "allocation.read"
+                ],
+                "when": {
+                    "runtime": true
+                }
+            },
+            {
+                "id": "agents",
+                "area": "account",
+                "path": "agents",
+                "nav": {
+                    "label": "AI agents",
+                    "icon": "bot"
+                },
+                "when": {
+                    "runtime": true
+                }
             }
         ]
     },
@@ -320,7 +352,7 @@
             "decor": {
                 "type": "toggle",
                 "label": "Background decoration",
-                "help": "Dot grid, rings and an outlined cube behind the pages.",
+                "help": "A soft dot grid behind the pages.",
                 "tab": "Layout",
                 "default": true,
                 "attribute": "data-obs-decor"
@@ -386,7 +418,11 @@
                 "type": "select",
                 "label": "Banner style",
                 "tab": "Banner",
-                "options": { "info": "Info", "warning": "Warning", "danger": "Maintenance" },
+                "options": {
+                    "info": "Info",
+                    "warning": "Warning",
+                    "danger": "Maintenance"
+                },
                 "default": "info"
             },
             "bannerLink": {

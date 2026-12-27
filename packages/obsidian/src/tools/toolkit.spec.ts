@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
-import { parseMotd, parseProperties, serializeProperties } from './lib/properties';
+import { parseMotd, parseProperties, pendingEdits, serializeProperties } from './lib/properties';
+import { applyChanges, withoutSaved } from './lib/yaml-config';
 import { parseList } from './screens/PlayersScreen';
 import { readVotifierConfig, setVotifierPort } from './screens/VotifierScreen';
 import { fileNameOf } from './screens/ImporterScreen';
@@ -25,10 +26,23 @@ test('edits server.properties in place, keeping comments, order and escapes', ()
     expect(serializeProperties(file, file.values)).toBe(text);
 });
 
-test('colours a MOTD from § and & codes', () => {
-    const spans = parseMotd('§aGreen §lBold&r plain');
+test('saving keeps what someone else changed in the meantime', () => {
+    const fresh = parseProperties('motd=Theirs\nmax-players=40\npvp=true\n');
+    const mine = pendingEdits({ 'max-players': '50', pvp: 'true' }, { motd: 'Old', 'max-players': '20', pvp: 'true' });
 
-    expect(spans.map((s) => s.text)).toEqual(['Green ', 'Bold', ' plain']);
+    expect(mine).toEqual({ 'max-players': '50' });
+    expect(serializeProperties(fresh, mine)).toBe('motd=Theirs\nmax-players=50\npvp=true\n');
+    expect(pendingEdits({ 'max-players': '50', motd: 'Typed later' }, mine)).toEqual({ motd: 'Typed later' });
+
+    const edits = new Map([['a', { path: ['a'], value: 2 }]]);
+    expect(applyChanges('a: 1\nb: 9 # theirs\n', edits)).toBe('a: 2\nb: 9 # theirs\n');
+    expect(withoutSaved(new Map([...edits, ['b', { path: ['b'], value: 3 }]]), edits).size).toBe(1);
+});
+
+test('colours a MOTD from § codes and leaves & alone', () => {
+    const spans = parseMotd('§aGreen §lBold§r R&D &c');
+
+    expect(spans.map((s) => s.text)).toEqual(['Green ', 'Bold', ' R&D &c']);
     expect(spans[0].color).toBe('#55ff55');
     expect(spans[1]).toMatchObject({ color: '#55ff55', bold: true });
     expect(spans[2]).toMatchObject({ color: null, bold: false });

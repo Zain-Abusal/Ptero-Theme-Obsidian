@@ -8,12 +8,14 @@ import { useObsidian } from '../lib/settings';
 import { usePins, useRecent } from '../lib/storage';
 import { defaultTint, useServersMeta } from '../lib/serverMeta';
 import ServerIcon from '../lib/serverIcon';
+import { useRegions } from '../lib/backend';
+import RegionTag from '../ui/RegionTag';
 import StatusDot from '../ui/StatusDot';
 
 function Tile({ label, value, fill }: { label: string; value: string; fill?: number | null }) {
     return (
         <div className='relative overflow-hidden rounded-lg border border-border bg-muted/50 px-3 py-2.5'>
-            <p className='obs-eyebrow text-[0.6rem]'>{label}</p>
+            <p className='obs-eyebrow text-[0.6875rem]'>{label}</p>
             <p className='obs-num mt-0.5 text-lg font-bold tracking-tight'>{value}</p>
             {fill !== undefined && fill !== null && (
                 <span
@@ -28,6 +30,7 @@ function Tile({ label, value, fill }: { label: string; value: string; fill?: num
 function Preview({ server, onOpen }: { server: SdkServer; onOpen: (to: 'console' | 'files') => void }) {
     const live = useLive(server.attributes.uuid);
     const address = primaryAddress(server);
+    const region = useRegions()(server.attributes.uuid);
     const memoryLimit = server.attributes.limits.memory * 1024 * 1024;
     const running = live?.state === 'running' || live?.state === 'starting';
 
@@ -40,12 +43,16 @@ function Preview({ server, onOpen }: { server: SdkServer; onOpen: (to: 'console'
                 <ServerIcon identifier={server.attributes.identifier} uuid={server.attributes.uuid} size={52} />
                 <div className='min-w-0'>
                     <p className='truncate text-xl font-bold tracking-tight'>{server.attributes.name}</p>
-                    <p className='obs-eyebrow mt-1 flex items-center gap-1.5 text-[0.65rem]'>
+                    <p className='obs-eyebrow mt-1 flex items-center gap-1.5 text-[0.6875rem]'>
                         <StatusDot tone={stateTone(live?.state)} />
                         <span className={live?.state === 'running' ? 'text-success' : ''}>
                             {live?.state ? stateLabel[live.state] : 'Checking'}
                         </span>
-                        <span className='font-mono normal-case tracking-normal'>{server.attributes.node}</span>
+                        {region ? (
+                            <RegionTag region={region} className='normal-case tracking-normal' />
+                        ) : (
+                            <span className='font-mono normal-case tracking-normal'>{server.attributes.node}</span>
+                        )}
                     </p>
                 </div>
             </div>
@@ -192,7 +199,7 @@ export default function Switcher({ area }: { area: AppArea }) {
                 aria-haspopup='dialog'
                 aria-keyshortcuts={key ? shortcut.aria : undefined}
                 onClick={() => setOpen(!open)}
-                className='flex h-10 max-w-[16rem] items-center gap-2.5 rounded-full border border-border bg-card/80 pr-3 pl-1.5 text-sm font-semibold transition hover:bg-muted'
+                className='flex h-10 max-w-[min(16rem,calc(100vw-9rem))] items-center gap-2.5 rounded-full border border-border bg-card/80 pr-3 pl-1.5 text-sm font-semibold transition hover:bg-muted'
             >
                 {here ? (
                     <ServerIcon identifier={here.identifier} uuid={here.uuid} size={28} className='rounded-full' />
@@ -229,8 +236,8 @@ export default function Switcher({ area }: { area: AppArea }) {
                         <kbd className='obs-kbd'>Esc</kbd>
                     </div>
                     <div className='grid sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]'>
-                        <div className='max-h-80 overflow-y-auto border-border p-2 sm:max-h-[22rem] sm:border-r'>
-                            <p className='obs-eyebrow px-2 pt-1 pb-2 text-[0.6rem]'>Recent first</p>
+                        <div className='max-h-[60dvh] overflow-y-auto border-border p-2 sm:max-h-[22rem] sm:border-r'>
+                            <p className='obs-eyebrow px-2 pt-1 pb-2 text-[0.6875rem]'>Recent and pinned</p>
                             {isLoading && <Spinner size='small' centered />}
                             {!isLoading && ordered.length === 0 && (
                                 <p className='px-2 py-6 text-center text-sm text-muted-foreground'>No servers match.</p>
@@ -240,7 +247,7 @@ export default function Switcher({ area }: { area: AppArea }) {
                                     <li key={server.attributes.uuid} role='option' aria-selected={server === selected}>
                                         {groupOf(server) &&
                                             groupOf(server) !== (i > 0 ? groupOf(grouped[i - 1]) : '') && (
-                                                <p className='obs-eyebrow px-2 pt-3 pb-1 text-[0.6rem]'>
+                                                <p className='obs-eyebrow px-2 pt-3 pb-1 text-[0.6875rem]'>
                                                     {groupOf(server)}
                                                 </p>
                                             )}
@@ -276,7 +283,7 @@ export default function Switcher({ area }: { area: AppArea }) {
                                                     <span className='block truncate text-sm font-semibold'>
                                                         {server.attributes.name}
                                                     </span>
-                                                    <span className='block truncate font-mono text-[0.68rem] text-muted-foreground'>
+                                                    <span className='block truncate font-mono text-[0.6875rem] text-muted-foreground'>
                                                         {primaryAddress(server) ?? server.attributes.node}
                                                     </span>
                                                 </span>
@@ -287,10 +294,8 @@ export default function Switcher({ area }: { area: AppArea }) {
                                                 aria-pressed={isPinned(server.attributes.uuid)}
                                                 onClick={() => toggle(server.attributes.uuid)}
                                                 className={cn(
-                                                    'grid size-6 place-items-center rounded-md text-muted-foreground hover:text-foreground',
-                                                    isPinned(server.attributes.uuid)
-                                                        ? 'text-foreground'
-                                                        : 'opacity-0 group-hover:opacity-100'
+                                                    'grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground/50 hover:text-foreground',
+                                                    isPinned(server.attributes.uuid) && 'text-foreground'
                                                 )}
                                             >
                                                 <Pin

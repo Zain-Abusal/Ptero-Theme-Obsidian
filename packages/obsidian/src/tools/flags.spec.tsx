@@ -193,11 +193,11 @@ test('renders editable flags and applies the edited value to the detected startu
 
     fireEvent.click(screen.getByRole('button', { name: /Generational ZGC/ }));
     const preview = screen.getByRole('textbox', { name: 'Editable JVM flags' }) as HTMLTextAreaElement;
-    expect(preview.value).toBe(presetById('zgc').generate(4096));
+    expect(preview.value).toBe(presetById('zgc').generate(3482));
     fireEvent.change(preview, { target: { value: `${preview.value} -Dserver.example=true` } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply to JVM_FLAGS' }));
-    const editedFlags = `${presetById('zgc').generate(4096)} -Dserver.example=true`;
+    const editedFlags = `${presetById('zgc').generate(3482)} -Dserver.example=true`;
     await waitFor(() =>
         expect(putSpy).toHaveBeenCalledWith(`/api/client/servers/${server.attributes.identifier}/startup/variable`, {
             key: 'JVM_FLAGS',
@@ -273,10 +273,10 @@ test('toggles headroom and memory switches and flags read-only variables', async
     expect(await screen.findByText(/is read-only on this egg/)).not.toBeNull();
 
     const preview = screen.getByRole('textbox', { name: 'Editable JVM flags' }) as HTMLTextAreaElement;
-    expect(preview.value).toContain('-Xms4096M -Xmx4096M');
-
-    fireEvent.click(screen.getByRole('switch', { name: /Reserve container headroom/ }));
     expect(preview.value).toContain('-Xms3482M -Xmx3482M');
+
+    fireEvent.click(screen.getByRole('switch', { name: /Leave some memory free/ }));
+    expect(preview.value).toContain('-Xms4096M -Xmx4096M');
 
     fireEvent.click(screen.getByRole('switch', { name: /Include -Xms and -Xmx/ }));
     expect(preview.value).not.toContain('-Xms');

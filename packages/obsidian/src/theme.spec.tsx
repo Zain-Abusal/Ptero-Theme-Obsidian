@@ -26,7 +26,7 @@ afterEach(() => {
 
 const signedIn = () => (host = createExtensionTestHost());
 
-test('frames every signed-in page in the sidebar shell with the switcher and Quickcast', () => {
+test('frames every signed-in page in the sidebar shell with the switcher and search', () => {
     rendered = renderView('layout.app', { themes, fixture: 'admin' });
 
     const container = rendered.container;
@@ -34,8 +34,8 @@ test('frames every signed-in page in the sidebar shell with the switcher and Qui
     expect(container.querySelector('#obsidian-sidebar')).not.toBeNull();
     expect(screen.getByRole('link', { name: /All servers/ })).not.toBeNull();
     expect(screen.getByRole('button', { name: /All servers/ }).getAttribute('aria-haspopup')).toBe('dialog');
-    expect(screen.getByRole('button', { name: 'Quickcast' })).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Sign out' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Search' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Account and appearance/ })).not.toBeNull();
 });
 
 test('groups a server area into sections under the server card', () => {

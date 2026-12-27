@@ -114,7 +114,7 @@ test('opens only plausible world folders, likely names first', () => {
     ]);
 
     expect(groupWorlds(['old_nether'])).toEqual([{ name: 'old_nether', dimensions: [] }]);
-    expect(asideName('world', new Date('2026-11-24T10:00:00Z'))).toBe('world-old-2026-11-24');
+    expect(asideName('world', new Date('2026-11-24T10:00:00Z'))).toBe('world-old-2026-11-24-1000');
 });
 
 test('edits YAML values and keeps every comment', () => {

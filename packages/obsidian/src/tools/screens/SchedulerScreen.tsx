@@ -68,6 +68,7 @@ function Creator({ onDone }: { onDone: () => void }) {
     const [busy, setBusy] = useState(false);
     const plan = useMemo(() => planRestart(warnings, template), [warnings, template]);
     const tooMany = plan.tasks.length > TASK_LIMIT;
+    const chosen = [...new Set(times.filter((time) => /^\d{2}:\d{2}$/.test(time)))].sort();
 
     const toggleDay = (d: number) => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d]);
     const toggleWarning = (w: number) =>
@@ -77,7 +78,7 @@ function Creator({ onDone }: { onDone: () => void }) {
         setBusy(true);
         const ok = await attempt(
             async () => {
-                for (const time of times) {
+                for (const time of chosen) {
                     await createRestart(id, {
                         name: `Restart ${time}${
                             days.length && days.length < 7
@@ -94,7 +95,7 @@ function Creator({ onDone }: { onDone: () => void }) {
                 }
                 return true;
             },
-            `Created ${times.length} restart schedule${times.length === 1 ? '' : 's'}.`,
+            `Created ${chosen.length} restart schedule${chosen.length === 1 ? '' : 's'}.`,
             toast
         );
         setBusy(false);
@@ -106,6 +107,9 @@ function Creator({ onDone }: { onDone: () => void }) {
             <div className='flex flex-col gap-6'>
                 <div>
                     <Step n={1}>When</Step>
+                    <p className='mb-3 text-sm text-muted-foreground'>
+                        Uses the panel's timezone. After you create it, the list shows the next run in your own time.
+                    </p>
                     <div className='flex flex-wrap items-center gap-2'>
                         {times.map((time, i) => (
                             <span
@@ -118,14 +122,14 @@ function Creator({ onDone }: { onDone: () => void }) {
                                     value={time}
                                     onChange={(e) => setTimes(times.map((t, j) => (j === i ? e.target.value : t)))}
                                     aria-label={`Restart time ${i + 1}`}
-                                    className='h-8 border-0 bg-transparent p-1 font-mono text-sm focus:ring-0'
+                                    className='h-10 border-0 bg-transparent p-1 font-mono text-sm focus:ring-0'
                                 />
                                 {times.length > 1 && (
                                     <button
                                         type='button'
                                         aria-label='Remove this time'
                                         onClick={() => setTimes(times.filter((_, j) => j !== i))}
-                                        className='grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted'
+                                        className='grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted'
                                     >
                                         <X className='size-3' aria-hidden />
                                     </button>
@@ -146,7 +150,7 @@ function Creator({ onDone }: { onDone: () => void }) {
                                 aria-pressed={days.includes(d)}
                                 onClick={() => toggleDay(d)}
                                 className={cn(
-                                    'h-8 w-11 rounded-full border text-xs font-semibold transition',
+                                    'obs-chip h-9 w-12 rounded-full border text-xs font-semibold transition',
                                     days.includes(d)
                                         ? 'border-primary bg-primary text-primary-foreground'
                                         : 'border-border hover:bg-muted'
@@ -173,7 +177,7 @@ function Creator({ onDone }: { onDone: () => void }) {
                                 aria-pressed={warnings.includes(w)}
                                 onClick={() => toggleWarning(w)}
                                 className={cn(
-                                    'h-8 rounded-full border px-3 font-mono text-xs transition',
+                                    'obs-chip h-9 rounded-full border px-3.5 text-xs transition',
                                     warnings.includes(w)
                                         ? 'border-primary bg-primary text-primary-foreground'
                                         : 'border-border hover:bg-muted'
@@ -240,7 +244,7 @@ function Creator({ onDone }: { onDone: () => void }) {
                         <Button color='grey' onClick={onDone} disabled={busy}>
                             Cancel
                         </Button>
-                        <Button onClick={create} isLoading={busy} disabled={busy || tooMany || times.length === 0}>
+                        <Button onClick={create} isLoading={busy} disabled={busy || tooMany || chosen.length === 0}>
                             Create
                         </Button>
                     </div>
@@ -289,10 +293,6 @@ export default function SchedulerScreen() {
                 )
             }
         >
-            <p className='text-xs text-muted-foreground'>
-                Times are in the panel's timezone, which can differ from yours. The next run below shows exactly when it
-                fires.
-            </p>
             {creating && (
                 <Creator
                     onDone={() => {
@@ -317,12 +317,12 @@ export default function SchedulerScreen() {
                 </Empty>
             )}
             {ours.length > 0 && (
-                <ul className='flex flex-col gap-2.5'>
+                <ul className='flex flex-col gap-4'>
                     {ours.map((schedule) => (
                         <li
                             key={schedule.id}
                             className={cn(
-                                'flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border border-border bg-card px-4 py-3.5',
+                                'flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-border bg-card p-5 sm:px-6',
                                 !schedule.is_active && 'opacity-60'
                             )}
                         >
@@ -331,7 +331,7 @@ export default function SchedulerScreen() {
                             </span>
                             <div className='min-w-0 flex-1 basis-48'>
                                 <p className='truncate font-semibold'>{schedule.name.slice(PREFIX.length)}</p>
-                                <p className='font-mono text-xs text-muted-foreground'>{describe(schedule)}</p>
+                                <p className='text-sm text-muted-foreground'>{describe(schedule)}</p>
                             </div>
                             <div className='text-xs text-muted-foreground'>
                                 <p>
@@ -361,7 +361,7 @@ export default function SchedulerScreen() {
                                         type='button'
                                         aria-label={`Delete ${schedule.name}`}
                                         onClick={() => setRemoving(schedule)}
-                                        className='grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+                                        className='grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
                                     >
                                         <Trash2 className='size-3.5' aria-hidden />
                                     </button>

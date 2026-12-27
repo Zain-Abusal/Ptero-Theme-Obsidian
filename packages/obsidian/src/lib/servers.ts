@@ -4,13 +4,23 @@ import type { ServerRunState } from '@pterodactyl/sdk/theme';
 
 interface ServerListResponse {
     readonly data: SdkServer[];
+    readonly meta?: { readonly pagination?: { readonly total_pages: number } };
 }
 
 export function useAllServers() {
     return useQuery({
         queryKey: ['obsidian', 'servers'],
-        queryFn: async () =>
-            (await http.get<ServerListResponse>('/api/client', { params: { per_page: 100 } })).data.data,
+        queryFn: async () => {
+            const all: SdkServer[] = [];
+            for (let page = 1, pages = 1; page <= pages && page <= 20; page++) {
+                const { data } = await http.get<ServerListResponse>('/api/client', {
+                    params: { per_page: 100, page },
+                });
+                all.push(...data.data);
+                pages = data.meta?.pagination?.total_pages ?? 1;
+            }
+            return all;
+        },
         staleTime: 30_000,
     });
 }

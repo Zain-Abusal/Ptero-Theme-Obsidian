@@ -106,7 +106,7 @@ export default function VotifierScreen() {
         if (!files.data?.config) return;
         setBusy(true);
         await attempt(
-            () => api.write(CONFIG, setVotifierPort(files.data!.config!, port)),
+            async () => api.write(CONFIG, setVotifierPort(await api.read(CONFIG), port)),
             `Votifier now listens on ${port}. Restart to apply.`,
             toast
         );
@@ -142,7 +142,7 @@ export default function VotifierScreen() {
                     page.
                 </Alert>
             ) : (
-                <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'>
+                <div className='grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]'>
                     <div className='flex flex-col gap-6'>
                         <Panel
                             title='What voting sites ask for'
@@ -189,7 +189,7 @@ export default function VotifierScreen() {
                     </div>
                     <Panel title='Port' aside={<Network className='size-4 text-muted-foreground' aria-hidden />}>
                         {!portUsable && (
-                            <p className='mb-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning'>
+                            <p className='mb-4 rounded-lg border border-warning/30 bg-warning/10 p-4 text-xs text-warning'>
                                 Port {config?.port ?? '?'} is not one of this server's allocations, so voting sites
                                 cannot reach it.
                             </p>

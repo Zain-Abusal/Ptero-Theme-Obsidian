@@ -11,7 +11,7 @@ const fills: Record<ButtonState['color'], string> = {
 };
 
 const sizes: Record<ButtonState['size'], string> = {
-    xsmall: 'h-7 px-3 text-xs',
+    xsmall: 'h-8 px-3.5 text-xs',
     small: 'h-9 px-4 text-sm',
     large: 'h-10 px-5 text-sm',
     xlarge: 'h-11 w-full px-6 text-sm',
@@ -32,9 +32,9 @@ const button = skin('Button', {
 
 const card = skin('Card', {
     root: (state, below) => below('rounded-xl border border-border bg-card shadow-none'),
-    header: (state, below) => below('border-b border-border px-5 py-3.5'),
+    header: (state, below) => below('border-b border-border bg-transparent px-5 py-4 sm:px-6'),
     title: 'font-header text-sm font-semibold tracking-tight text-foreground',
-    body: (state, below) => below('p-5'),
+    body: (state, below) => below('p-5 sm:p-6'),
 });
 
 const stat = skin('Stat', {
@@ -45,7 +45,7 @@ const stat = skin('Stat', {
 });
 
 const badge = skin('Badge', {
-    root: (state, below) => below('rounded-full font-semibold'),
+    root: (state, below) => below('inline-flex items-center gap-1 whitespace-nowrap rounded-full font-semibold'),
 });
 
 const listRow = skin('ListRow', {
@@ -88,7 +88,7 @@ const tooltip = skin('Tooltip', {
 });
 
 const pageHeading = skin('PageHeading', {
-    title: (state, below) => below('font-header text-3xl font-bold tracking-tight'),
+    title: (state, below) => below('font-header text-2xl font-bold sm:text-3xl tracking-tight'),
     description: (state, below) => below('text-sm text-muted-foreground'),
 });
 

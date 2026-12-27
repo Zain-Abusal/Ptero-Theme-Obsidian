@@ -70,6 +70,11 @@ export async function detect(api: ServerApi): Promise<Installed> {
         return { software: root.some((n) => n.startsWith('folia')) ? 'folia' : 'paper', version };
     if (has('.fabric') || has('fabric-server-launch.jar') || has('fabric-server-launcher.properties'))
         return { software: 'fabric', version };
+    if (has('libraries') && !root.some((n) => n.includes('forge'))) {
+        const vendors = (await api.listOrEmpty('/libraries/net')).map((e) => e.name);
+        if (vendors.includes('neoforged')) return { software: 'neoforge', version };
+        if (vendors.includes('minecraftforge')) return { software: 'forge', version };
+    }
     if (has('libraries') && root.some((n) => n.includes('neoforge'))) return { software: 'neoforge', version };
     if (has('libraries') && root.some((n) => n.includes('forge'))) return { software: 'forge', version };
     if (has('spigot.yml')) return { software: 'spigot', version };

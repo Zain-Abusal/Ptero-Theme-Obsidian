@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import type { SdkServer as Server } from '@pterodactyl/sdk';
 import type { ServerConsoleCommand } from '@pterodactyl/sdk/theme';
 import { isMinecraft } from '../tools/lib/minecraft';
 import Collapse from '../ui/Collapse';
-import { useQuickCommands, type QuickCommand } from './commands';
+import { moveCommand, useQuickCommands, type QuickCommand } from './commands';
 
 export default function QuickCommands({ server, command }: { server: Server; command: ServerConsoleCommand }) {
     const { commands, save } = useQuickCommands(server.attributes.identifier);
@@ -59,14 +59,14 @@ export default function QuickCommands({ server, command }: { server: Server; com
 
     return (
         <div className='border-t border-border/70 px-3 py-2'>
-            <div className='flex flex-wrap items-center gap-2'>
+            <div className='obs-quick flex items-center gap-2 overflow-x-auto'>
                 {visible.map((item, index) => (
                     <button
                         key={`${item.label}-${index}`}
                         type='button'
                         disabled={command.disabled || saving}
                         onClick={() => run(item)}
-                        className='rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50'
+                        className='obs-chip shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50'
                         title={item.confirm ? 'Confirmation required' : `Send ${item.command}`}
                     >
                         {item.label}
@@ -77,7 +77,7 @@ export default function QuickCommands({ server, command }: { server: Server; com
                         type='button'
                         aria-expanded={showAll}
                         onClick={() => setShowAll((open) => !open)}
-                        className='inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground'
+                        className='obs-chip inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground'
                     >
                         {showAll ? 'Less' : 'More'}
                         <ChevronDown
@@ -90,10 +90,10 @@ export default function QuickCommands({ server, command }: { server: Server; com
                     type='button'
                     aria-expanded={editing}
                     onClick={() => setEditing((open) => !open)}
-                    className='inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground'
+                    className='obs-chip inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground'
                 >
-                    <Plus className='size-3' aria-hidden />
-                    Edit
+                    <Pencil className='size-3' aria-hidden />
+                    {editing ? 'Done' : 'Edit'}
                 </button>
             </div>
             {commands.length > 6 && (
@@ -105,7 +105,7 @@ export default function QuickCommands({ server, command }: { server: Server; com
                                 type='button'
                                 disabled={command.disabled || saving}
                                 onClick={() => run(item)}
-                                className='rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50'
+                                className='obs-chip shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50'
                                 title={item.confirm ? 'Confirmation required' : `Send ${item.command}`}
                             >
                                 {item.label}
@@ -121,12 +121,29 @@ export default function QuickCommands({ server, command }: { server: Server; com
                             <li key={`${item.label}-${index}`} className='flex min-w-0 items-center gap-2 text-xs'>
                                 <span className='min-w-0 flex-1 truncate text-foreground'>{item.label}</span>
                                 <code className='max-w-[45%] truncate text-muted-foreground'>{item.command}</code>
+                                {(
+                                    [
+                                        [-1, 'earlier', ArrowUp],
+                                        [1, 'later', ArrowDown],
+                                    ] as const
+                                ).map(([by, word, Glyph]) => (
+                                    <button
+                                        key={word}
+                                        type='button'
+                                        aria-label={`Move ${item.label} ${word}`}
+                                        disabled={saving || index + by < 0 || index + by >= commands.length}
+                                        onClick={() => void update(moveCommand(commands, index, index + by))}
+                                        className='grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30'
+                                    >
+                                        <Glyph className='size-3.5' aria-hidden />
+                                    </button>
+                                ))}
                                 <button
                                     type='button'
                                     aria-label={`Remove ${item.label}`}
                                     disabled={saving}
                                     onClick={() => void update(commands.filter((_, i) => i !== index))}
-                                    className='grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50'
+                                    className='grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50'
                                 >
                                     <Trash2 className='size-3.5' aria-hidden />
                                 </button>

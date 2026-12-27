@@ -17,6 +17,7 @@ export default function LogPanel({
     filter: LevelFilter;
 }) {
     const box = useRef<HTMLDivElement>(null);
+    const following = useRef(true);
     const shown = useMemo(() => {
         const needle = term.trim().toLowerCase();
         return lines
@@ -25,12 +26,15 @@ export default function LogPanel({
     }, [lines, term, filter]);
 
     useEffect(() => {
-        if (box.current) box.current.scrollTop = box.current.scrollHeight;
-    }, [shown.length]);
+        if (box.current && following.current) box.current.scrollTop = box.current.scrollHeight;
+    }, [shown]);
 
     return (
         <div
             ref={box}
+            onScroll={({ currentTarget: el }) => {
+                following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            }}
             className='absolute inset-0 z-10 overflow-y-auto bg-terminal px-4 py-2 font-mono text-[0.78rem] leading-relaxed'
             role='log'
             aria-label='Filtered console'

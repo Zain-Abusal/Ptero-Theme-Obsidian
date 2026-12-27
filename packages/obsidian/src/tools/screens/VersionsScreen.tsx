@@ -13,18 +13,12 @@ import {
     useServerStartup,
     type SdkServerStartup,
 } from '@pterodactyl/sdk';
-import { MARKER, softwareLabel, type Installed } from '../lib/minecraft';
+import { MARKER, isProxy, softwareLabel, type Installed } from '../lib/minecraft';
 import { jarOf, providers, providerById, type Provider, type VersionFamily } from '../lib/software';
-import {
-    LOADER_CLEANUP,
-    STARTER_URL,
-    installerFor,
-    loaderBuilds,
-    type LoaderBuild,
-    type ModLoader,
-} from '../../mc/loaders';
+import { loaderBuilds, type LoaderBuild, type ModLoader } from '../../mc/loaders';
+import { installModLoader, replaceFile } from '../lib/install';
 import { useToolkit } from '../lib/useToolkit';
-import Page, { Eyebrow, Panel, Step, attempt } from '../ui/Page';
+import Page, { Panel, Step, attempt } from '../ui/Page';
 import SoftwareLogo from '../ui/SoftwareLogo';
 
 type SoftwareId = Provider['id'] | ModLoader;
@@ -56,12 +50,12 @@ function useRunState(uuid: string) {
 
 function Current({ installed, jar, running }: { installed: Installed | undefined; jar: string; running: string }) {
     return (
-        <div className='flex items-center gap-4 rounded-xl border border-border bg-card p-5'>
-            <span className='grid size-14 place-items-center rounded-xl border border-border bg-muted'>
+        <div className='flex items-center gap-4 rounded-xl border border-border bg-card p-5 sm:p-6'>
+            <span className='grid size-14 shrink-0 place-items-center rounded-xl border border-border bg-muted'>
                 <SoftwareLogo software={installed?.software ?? ''} className='size-6' />
             </span>
             <div className='min-w-0'>
-                <Eyebrow>Now running</Eyebrow>
+                <p className='text-sm text-muted-foreground'>Installed now</p>
                 <p className='text-2xl font-bold tracking-tight'>
                     {installed ? softwareLabel[installed.software] : '…'}{' '}
                     <span className='font-semibold text-muted-foreground'>{installed?.version ?? ''}</span>
@@ -123,7 +117,7 @@ function JavaRuntime({ startup, image }: { startup: SdkServerStartup | undefined
                             <span className='block text-lg font-bold'>
                                 {busy === value ? <Spinner size='small' /> : short}
                             </span>
-                            <span className='block truncate text-[0.65rem] opacity-75'>
+                            <span className='block truncate text-[0.6875rem] opacity-75'>
                                 {short === label ? 'image' : 'Java'}
                             </span>
                         </button>
@@ -149,6 +143,7 @@ export default function VersionsScreen() {
     const [eula, setEula] = useState(true);
     const [step, setStep] = useState<string | null>(null);
     const loader = isLoader(software);
+    const needsEula = !isProxy(software as Installed['software']);
     const provider = providerById(software);
     const loaderProvider = loaderProviders.find((item) => item.id === software);
     const providerLabel = loaderProvider?.label ?? provider?.label ?? 'Paper';
@@ -184,45 +179,27 @@ export default function VersionsScreen() {
         try {
             setStep(loader ? 'Preparing the loader install…' : 'Finding the newest build…');
             const download = loader ? null : await provider!.resolve(version);
-            const root = await api.listOrEmpty('/');
-            const targets = [...new Set(loader ? [jar, 'server.jar'] : [jar])];
-            for (const target of targets) {
-                if (!root.some((entry) => entry.name === target)) continue;
-                if (keepOld) {
-                    setStep(`Keeping ${target} as ${target}.bak…`);
-                    await api.remove('/', [`${target}.bak`]).catch(() => undefined);
-                    await api.rename('/', target, `${target}.bak`);
-                } else {
-                    await api.remove('/', [target]);
-                }
-            }
+            const maxMb = server.attributes.upload_size;
             if (loader && selectedBuild) {
-                const stale = root
-                    .filter(
-                        (entry) =>
-                            entry.isFile &&
-                            (/-installer\.jar$/i.test(entry.name) || LOADER_CLEANUP.includes(entry.name))
-                    )
-                    .map((entry) => entry.name);
-                if (stale.length) await api.remove('/', stale);
-                const installer = installerFor(software as ModLoader, selectedBuild);
-                setStep('Downloading the server starter…');
-                await api.install(STARTER_URL, '/', 'server.jar', { maxMb: server.attributes.upload_size });
-                setStep(`Downloading ${installer.filename}…`);
-                await api.install(installer.url, '/', installer.filename, { maxMb: server.attributes.upload_size });
-                await api.setVariable('SERVER_JARFILE', 'server.jar');
+                await installModLoader(api, software as ModLoader, selectedBuild, {
+                    maxMb,
+                    backup: keepOld,
+                    jar,
+                    log: setStep,
+                });
             } else if (download) {
                 setStep(`Downloading ${download.filename}…`);
-                await api.install(download.url, '/', jar, { maxMb: server.attributes.upload_size });
+                await replaceFile(api, download.url, jar, { maxMb, backup: keepOld });
             }
-            if (eula) await api.write('/eula.txt', 'eula=true\n');
+            if (eula && needsEula) await api.write('/eula.txt', 'eula=true\n');
             const marker: Installed = { software, version, build: selectedBuild?.loader ?? download?.build ?? null };
             await api.write(
                 `/${MARKER}`,
                 JSON.stringify({ ...marker, installedAt: new Date().toISOString() }, null, 2)
             );
 
-            await api.setVariable('MINECRAFT_VERSION', version).catch(() => undefined);
+            if (!isProxy(software as Installed['software']))
+                await api.setVariable('MINECRAFT_VERSION', version).catch(() => undefined);
             toast.success(
                 `${providerLabel} ${version} installed. ${running === 'offline' ? 'Start' : 'Restart'} the server to use it.`
             );
@@ -237,10 +214,10 @@ export default function VersionsScreen() {
     return (
         <Page title='Versions' description='Switch to Paper, Purpur, Fabric, Forge, NeoForge and more.'>
             <Current installed={installed} jar={jar} running={running} />
-            <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+            <div className='grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]'>
                 <div className='min-w-0'>
                     <Step n={1}>Software</Step>
-                    <div className='grid grid-cols-2 gap-2 sm:gap-2.5 xl:grid-cols-3'>
+                    <div className='grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3'>
                         {[...providers, ...loaderProviders].map((p) => {
                             const loaderOption = isLoader(p.id);
                             return (
@@ -250,7 +227,7 @@ export default function VersionsScreen() {
                                     aria-pressed={software === p.id}
                                     onClick={() => setSoftware(p.id)}
                                     className={cn(
-                                        'flex items-center gap-3 rounded-xl border p-3.5 text-left transition',
+                                        'flex items-center gap-3 rounded-xl border p-4 sm:gap-4 sm:p-5 text-left transition',
                                         software === p.id
                                             ? 'border-foreground/30 bg-muted'
                                             : 'border-border bg-card hover:bg-muted/50'
@@ -260,7 +237,7 @@ export default function VersionsScreen() {
                                         <SoftwareLogo software={p.id} className='size-4' />
                                     </span>
                                     <span className='min-w-0'>
-                                        <span className='flex items-center gap-2 text-sm font-bold'>
+                                        <span className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold'>
                                             {p.label}
                                             {installed?.software === p.id && (
                                                 <Badge size='sm' tone='neutral' variant='soft'>
@@ -268,7 +245,7 @@ export default function VersionsScreen() {
                                                 </Badge>
                                             )}
                                         </span>
-                                        <span className='hidden truncate text-xs text-muted-foreground sm:block'>
+                                        <span className='mt-0.5 hidden text-xs leading-snug text-muted-foreground sm:block'>
                                             {p.blurb}
                                         </span>
                                     </span>
@@ -276,25 +253,25 @@ export default function VersionsScreen() {
                             );
                         })}
                     </div>
-                    <div className='mt-7'>
+                    <div className='mt-10'>
                         <Step n={2}>Version</Step>
-                        <div className='rounded-xl border border-border bg-card p-4'>
+                        <div className='rounded-xl border border-border bg-card p-5 sm:p-6'>
                             {versions.isLoading && <Spinner centered />}
                             {versions.isError && (
                                 <p className='text-sm text-destructive'>
                                     Could not load {providerLabel} versions. {(versions.error as Error).message}
                                 </p>
                             )}
-                            <div className='flex flex-col gap-3'>
+                            <div className='flex flex-col gap-5'>
                                 {shown.map((family) => (
                                     <div
                                         key={family.name}
                                         className='grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-3'
                                     >
-                                        <span className='pt-1.5 font-mono text-xs text-muted-foreground'>
+                                        <span className='pt-1.5 text-sm text-muted-foreground tabular-nums'>
                                             {family.name}
                                         </span>
-                                        <div className='flex flex-wrap gap-1.5'>
+                                        <div className='flex flex-wrap gap-2'>
                                             {family.versions.map((v) => (
                                                 <button
                                                     key={v}
@@ -302,7 +279,7 @@ export default function VersionsScreen() {
                                                     aria-pressed={version === v}
                                                     onClick={() => setVersion(v)}
                                                     className={cn(
-                                                        'relative rounded-full border px-3 py-1 font-mono text-xs transition',
+                                                        'obs-chip relative min-h-8 rounded-full border px-3.5 text-sm tabular-nums transition',
                                                         version === v
                                                             ? 'border-primary bg-primary text-primary-foreground'
                                                             : 'border-border hover:bg-muted'
@@ -329,7 +306,7 @@ export default function VersionsScreen() {
                                     onClick={() => setShowAll(!showAll)}
                                     className='mt-4 text-xs font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground'
                                 >
-                                    {showAll ? 'Show fewer' : `Show ${families.length - 4} older families`}
+                                    {showAll ? 'Show fewer' : `Show older versions`}
                                 </button>
                             )}
                         </div>
@@ -359,34 +336,27 @@ export default function VersionsScreen() {
                             </p>
                         )}
                         <dl className='mt-4 flex flex-col gap-4 text-sm'>
-                            <div className='flex items-center justify-between gap-3'>
-                                <dt>
-                                    Jar file
-                                    <span className='block text-xs text-muted-foreground'>From startup settings</span>
-                                </dt>
-                                <dd className='rounded-md border border-border bg-background px-2.5 py-1 font-mono text-xs'>
-                                    {jar}
-                                </dd>
-                            </div>
                             <Switch
                                 checked={keepOld}
                                 onChange={() => setKeepOld(!keepOld)}
                                 label='Keep the old jar'
-                                description='Renamed to .bak, not deleted'
+                                description={`Saved as ${jar}.bak`}
                                 controlPosition='end'
                             />
-                            <Switch
-                                checked={eula}
-                                onChange={() => setEula(!eula)}
-                                label='Accept the EULA'
-                                description='You agree to the Minecraft EULA (aka.ms/MinecraftEULA)'
-                                controlPosition='end'
-                            />
+                            {needsEula && (
+                                <Switch
+                                    checked={eula}
+                                    onChange={() => setEula(!eula)}
+                                    label='I accept the Minecraft EULA'
+                                    description='Read it at aka.ms/MinecraftEULA'
+                                    controlPosition='end'
+                                />
+                            )}
                         </dl>
                         <Button
                             size='xlarge'
                             className='mt-5'
-                            disabled={!version || step !== null || running === 'running' || running === 'starting'}
+                            disabled={!version || step !== null || running !== 'offline' || (needsEula && !eula)}
                             isLoading={step !== null}
                             onClick={install}
                         >

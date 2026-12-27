@@ -220,18 +220,30 @@ interface HangarVersion {
     >;
 }
 
-export async function hangarDownload(slug: string, loaders: string[]): Promise<{ url: string; filename: string }> {
+export async function hangarDownload(
+    slug: string,
+    loaders: string[],
+    gameVersion: string | null = null
+): Promise<{ url: string; filename: string; exact: boolean }> {
     const platform = hangarPlatform(loaders);
-    const data = await getJson<{ result: HangarVersion[] }>(
-        `https://hangar.papermc.io/api/v1/projects/${encodeURIComponent(slug)}/versions?limit=5&channel=Release&platform=${platform}`
-    );
+    const load = (matching: string | null) =>
+        getJson<{ result: HangarVersion[] }>(
+            `https://hangar.papermc.io/api/v1/projects/${encodeURIComponent(slug)}/versions?limit=5&channel=Release&platform=${platform}${
+                matching ? `&platformVersion=${encodeURIComponent(matching)}` : ''
+            }`
+        );
+    let data = await load(gameVersion);
+    const exact = !gameVersion || data.result.length > 0;
+    if (!exact) data = await load(null);
     const version = data.result.find((v) => v.downloads[platform]);
     const file = version?.downloads[platform];
+    if (file && !file.downloadUrl && file.externalUrl && !/\.jar(\?|$)/i.test(file.externalUrl))
+        throw new Error(`${slug} is hosted outside Hangar. Download it from its project page.`);
     const url = file?.downloadUrl ?? file?.externalUrl;
     if (!version || !file || !url) throw new Error(`Hangar has no ${platform.toLowerCase()} release of ${slug}.`);
 
     const name = file.fileInfo?.name ?? (version.name === slug ? `${slug}.jar` : `${slug}-${version.name}.jar`);
-    return { url, filename: safeName(name) };
+    return { url, filename: safeName(name), exact };
 }
 
 interface SpigetResource {
@@ -246,7 +258,7 @@ interface SpigetResource {
     author?: { id: number };
 }
 
-async function searchSpigot(o: SearchOptions): Promise<{ hits: Project[]; total: number }> {
+async function searchSpigot(o: SearchOptions, signal?: AbortSignal): Promise<{ hits: Project[]; total: number }> {
     const params = new URLSearchParams({
         size: String(PAGE),
         page: String(Math.floor(o.offset / PAGE) + 1),
@@ -256,7 +268,7 @@ async function searchSpigot(o: SearchOptions): Promise<{ hits: Project[]; total:
     const url = o.query
         ? `https://api.spiget.org/v2/search/resources/${encodeURIComponent(o.query)}?field=name&${params}`
         : `https://api.spiget.org/v2/resources/free?${params}`;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal });
 
     if (response.status === 404) return { hits: [], total: 0 };
     if (!response.ok) throw new Error(`SpigotMC answered ${response.status}.`);
@@ -287,10 +299,10 @@ export function search(source: Source, options: SearchOptions, signal?: AbortSig
         if (!options.cfKey) return Promise.resolve({ hits: [], total: 0 });
         const kind =
             options.kind === 'plugin' || options.kind === 'mod' || options.kind === 'modpack' ? options.kind : 'mod';
-        return cfSearch(options.cfKey, { ...options, kind, pageSize: PAGE });
+        return cfSearch(options.cfKey, { ...options, kind, pageSize: PAGE }, signal);
     }
     if (source === 'hangar') return searchHangar(options, signal);
-    if (source === 'spigot') return searchSpigot(options);
+    if (source === 'spigot') return searchSpigot(options, signal);
     return searchModrinth(options, signal);
 }
 
@@ -308,7 +320,7 @@ export async function downloadFor(
         const { file, exact } = await cfLatestFile(cfKey, project.id, gameVersion, kind === 'mod' ? loaders : []);
         return { ...cfDownload(file, project.page), exact };
     }
-    if (project.source === 'hangar') return { ...(await hangarDownload(project.slug, loaders)), exact: true };
+    if (project.source === 'hangar') return hangarDownload(project.slug, loaders, gameVersion);
     if (project.external) throw new Error(`${project.title} is hosted outside SpigotMC; download it from its page.`);
 
     return {
