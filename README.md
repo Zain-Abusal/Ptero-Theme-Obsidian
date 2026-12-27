@@ -26,10 +26,10 @@ These previews use sample server data. Select any image to open it at full size.
   <a href="docs/images/versions-light.png"><img src="docs/images/versions-light.png" alt="Minecraft software selector with project logos in light mode" width="100%"></a>
 </p>
 
-### JVM flags · phone · dark mode
+### Startup · phone · dark mode
 
 <p align="center">
-  <a href="docs/images/startup-mobile-dark.png"><img src="docs/images/startup-mobile-dark.png" alt="Editable Minecraft JVM flag presets and startup controls on a phone" width="390"></a>
+  <a href="docs/images/startup-mobile-dark.png"><img src="docs/images/startup-mobile-dark.png" alt="Startup page with an editable command, egg, Docker image and variables on a phone" width="390"></a>
 </p>
 
 ## Install
